@@ -29,13 +29,17 @@ interface Order {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-function formatDate(iso: string): string {
+/** Waybill header date: "06 NOV 2026" (DD MMM YYYY, uppercase). */
+function formatWaybillDate(iso: string): string {
   const d = new Date(iso);
-  return d.toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
+  if (isNaN(d.getTime())) return "—";
+  return d
+    .toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    })
+    .toUpperCase();
 }
 
 /** Print timestamp for the waybill footer. Always rendered in Beirut local
@@ -63,114 +67,108 @@ function formatLbp(value: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(2);
 }
 
-/** Builds a 1px solid black border from the given sides (collapses the shared
- *  edges of adjacent grid cells into a single line, like table borders). */
-function B(sides: Array<"t" | "r" | "b" | "l">): React.CSSProperties {
-  const s: React.CSSProperties = {};
-  for (const side of sides) {
-    if (side === "t") s.borderTop = "1px solid #000";
-    if (side === "r") s.borderRight = "1px solid #000";
-    if (side === "b") s.borderBottom = "1px solid #000";
-    if (side === "l") s.borderLeft = "1px solid #000";
-  }
-  return s;
-}
+// ─── Design tokens (modern borderless waybill) ───────────────────────────────
+const NAVY = "#0F172A"; // primary dark-navy text
+const MUTED = "#475569"; // muted slate gray (dates, footer)
+const DIVIDER = "#CBD5E1"; // subtle thin light-gray dividers
+const ORANGE = "#F59E0B"; // courier phone accent
+const BLUE = "#2563EB"; // header accent bar
 
-const TITLE_BAND: React.CSSProperties = {
-  background: "#e9e9e9",
-  fontWeight: 700,
-  fontSize: "10px",
-  textTransform: "uppercase",
-  letterSpacing: "0.4px",
-  padding: "5px 7px",
-  whiteSpace: "nowrap",
-  overflow: "hidden",
-};
-
-const BODY: React.CSSProperties = { padding: "6px 7px 4px" };
-
-// ─── Checkbox cell (Exchange / Open Parcel Allowed / Fragile) ─────────────────
-// Renders stacked checkbox rows inside a grid cell. The waybill uses a single
-// instance spanning the address + special-instructions rows (rowStart/rowSpan)
-// with `distribute`, so all three checkboxes share identical vertical spacing.
-// `border` controls which edges draw a line — the spanning cell keeps only its
-// bottom edge so no divider cuts between the checkboxes.
-function CheckboxCell({
-  items,
-  colStart,
-  colSpan,
-  rowStart,
-  rowSpan,
-  distribute = false,
-  border = ["b"],
+/** 2-column label/value grid: bold left-aligned English label (never wraps),
+ *  right-aligned dynamic value in the second column with RTL support and an
+ *  optional 2-line clamp so long addresses can never push lower rows out of
+ *  the fixed-height card. */
+function InfoRow({
+  label,
+  value,
+  clamp = false,
 }: {
-  items: Array<{ label: string; checked: boolean }>;
-  colStart: number;
-  colSpan: number;
-  rowStart?: number;
-  rowSpan?: number;
-  distribute?: boolean;
-  border?: Array<"t" | "r" | "b" | "l">;
+  label: string;
+  value: React.ReactNode;
+  clamp?: boolean;
 }) {
   return (
     <div
       style={{
-        ...B(border),
-        gridColumnStart: colStart,
-        gridColumnEnd: colStart + colSpan,
-        ...(rowStart
-          ? { gridRowStart: rowStart, gridRowEnd: rowStart + (rowSpan ?? 1) }
-          : {}),
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "center",
-        padding: "0 6px",
-        fontSize: "10.5px",
-        fontWeight: 700,
+        display: "grid",
+        gridTemplateColumns: "max-content 1fr",
+        columnGap: 12,
+        rowGap: 1,
+        alignItems: "baseline",
       }}
     >
-      {/* Inner wrapper: `distribute` stretches it to the full cell height and
-          spaces the rows evenly; otherwise rows sit flush (gap 0). The small
-          vertical padding insets the first/last rows so they don't crowd the
-          cell's top/bottom borders while keeping all gaps identical. */}
-      <div
+      <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{label}</span>
+      <span
+        dir="auto"
+        lang="ar"
         style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: 0,
-          ...(distribute
-            ? { flex: 1, justifyContent: "space-between", paddingTop: 3, paddingBottom: 3 }
+          minWidth: 0,
+          textAlign: "right",
+          wordBreak: "break-word",
+          overflowWrap: "anywhere",
+          lineHeight: 1.25,
+          ...(clamp
+            ? {
+                // 2-line clamp: a very long address stays inside the row.
+                display: "-webkit-box",
+                WebkitBoxOrient: "vertical",
+                WebkitLineClamp: 2,
+                overflow: "hidden",
+              }
             : {}),
         }}
       >
-        {items.map((item) => (
-          <div
-            key={item.label}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              // Space-between mirrors the reference: short labels ("Exchange")
-              // leave the box right-aligned; long labels ("Open Parcel Allowed")
-              // push the box to sit right after the label.
-              justifyContent: "space-between",
-              gap: 4,
-            }}
-          >
-            <span style={{ whiteSpace: "nowrap", letterSpacing: "-0.2px" }}>{item.label}</span>
-            <span
-              style={{
-                width: 14,
-                height: 14,
-                border: "2px solid #000",
-                display: "inline-block",
-                flexShrink: 0,
-                background: item.checked ? "#000" : "#fff",
-              }}
-            />
-          </div>
-        ))}
-      </div>
+        {value}
+      </span>
     </div>
+  );
+}
+
+/** Centered bold Arabic section title with a thin light-gray underline. */
+function SectionTitleAr({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      dir="rtl"
+      lang="ar"
+      style={{
+        textAlign: "center",
+        fontWeight: 700,
+        fontSize: "12px",
+        paddingBottom: 1,
+        marginBottom: 2,
+        borderBottom: `1px solid ${DIVIDER}`,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Thin full-width light-gray horizontal divider. */
+const HDivider: React.CSSProperties = {
+  height: 1,
+  background: DIVIDER,
+  margin: "2px 0",
+  flexShrink: 0,
+};
+
+/** Small inline square checkbox bound to an order flag. */
+function FlagBox({ checked, label }: { checked: boolean; label: string }) {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
+      <span
+        style={{
+          width: 15,
+          height: 15,
+          border: `1.5px solid ${NAVY}`,
+          display: "inline-block",
+          flexShrink: 0,
+          background: checked ? NAVY : "#fff",
+          boxSizing: "border-box",
+        }}
+      />
+      {label}
+    </span>
   );
 }
 
@@ -194,269 +192,316 @@ function WaybillCard({ order, printedAt }: { order: Order; printedAt: string }) 
       className="waybill-card"
       style={{
         position: "relative",
-        width: "6in",
-        height: "4in",
+        // The closed outer frame lives ON the card itself. Because
+        // box-sizing is border-box and the card fills exactly 100% of the
+        // 6×4in / A5 slot (no min-height, no extra bottom padding), the
+        // 1px black border always closes at the bottom and all 5 bands —
+        // including the options strip and footer — sit inside it.
+        width: "100%",
+        height: "100%",
         boxSizing: "border-box",
+        border: "1px solid #000",
         background: "#fff",
-        // Inset margins matching the reference label: the bordered frame
-        // (5.77in × 3.36in) sits 0.115in from the left/right edges and
-        // 0.305in from the top, leaving a white band along the bottom edge.
-        padding: "0.305in 0.115in 0.335in",
+        padding: "6px 10px",
         fontFamily:
           "var(--font-geist-sans), Arial, 'Helvetica Neue', sans-serif",
-        color: "#000",
-        // 10.5px body: matches the reference's text density and keeps
-        // "Name: <longest receiver>" on a single line in the 1.44fr column.
-        fontSize: "10.5px",
+        color: NAVY,
+        fontSize: "11.5px",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        overflow: "hidden",
       }}
     >
+      {/* ── HEADER (~90px): courier info | QR | merchant branding ──
+          The band grows naturally to fit the 88px QR (no maxHeight cap):
+          ~384px card − ~196px of fixed bands below ≈ 180px of headroom, so
+          +18px here can never push the options strip or footer out of the
+          label. space-between absorbs any leftover slack. */}
       <div
         style={{
-          width: "100%",
-          height: "3.36in",
+          display: "flex",
+          alignItems: "center",
+          padding: "2px 0",
+          flexShrink: 0,
           boxSizing: "border-box",
-          border: "1px solid #000",
-          display: "grid",
-          // Column 2 is a touch wider than the reference's 1.455in so the
-          // receiver name stays on one line with a regular-width font.
-          gridTemplateColumns: "1.34fr 1.5fr 1.44fr 1.51fr",
-          // Row 1 grew 0.89in → 1.24in so the 110px waybill QR fits without
-          // clipping. The address row (row 3) is a minmax track: it keeps its
-          // 0.33in single-line height for short addresses but grows to fit
-          // wrapped multi-line addresses. The declaration/signature row (row 5)
-          // is minmax(0, 1fr): it absorbs the leftover space normally and
-          // shrinks (down to its content height) only when the address row
-          // grows — so long addresses are never truncated.
-          gridTemplateRows: "1.24in 0.97in minmax(0.33in, auto) 0.47in minmax(0, 1fr)",
-          overflow: "hidden",
-          // The reference label is typeset in a condensed face (Arial Narrow);
-          // request a condensed stretch so body text fits the same way.
-          fontStretch: "condensed",
         }}
       >
-      {/* ── ROW 1: header — merchant logo | JETT DELIVERY / WAYBILL | QR ── */}
-      <div
-        style={{
-          ...B(["r", "b"]),
-          padding: "0.09in",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          overflow: "hidden",
-        }}
-      >
-        {logoUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={logoUrl}
-            alt="Merchant logo"
-            style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
-          />
-        )}
-        {/* No logo uploaded → the cell stays intentionally empty. */}
-      </div>
-      <div
-        style={{
-          ...B(["r", "b"]),
-          gridColumn: "2 / 4",
-          textAlign: "center",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
+        {/* Left: courier info — tight line-height keeps 4 lines compact */}
         <div
           style={{
-            fontWeight: 900,
-            fontSize: "31px",
-            letterSpacing: "1px",
-            lineHeight: 1,
+            flex: "1 1 36%",
+            paddingRight: 8,
+            minWidth: 0,
+            lineHeight: 1.12,
           }}
         >
-          JET DELIVERY
+          <div
+            style={{
+              fontWeight: 900,
+              fontSize: "18px",
+              letterSpacing: "0.5px",
+              lineHeight: 1.05,
+              textTransform: "uppercase",
+            }}
+          >
+            JET DELIVERY
+          </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 5,
+              marginTop: 2,
+              fontWeight: 700,
+              fontSize: "12.5px",
+            }}
+          >
+            {/* Orange phone glyph */}
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 24 24"
+              fill={ORANGE}
+              style={{ flexShrink: 0 }}
+              aria-hidden="true"
+            >
+              <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.58 3.57.58a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.24.2 2.45.57 3.57a1 1 0 0 1-.24 1.02l-2.21 2.2Z" />
+            </svg>
+            78 981 891
+          </div>
+          <div
+            style={{
+              marginTop: 2,
+              fontWeight: 700,
+              fontSize: "12px",
+              textTransform: "uppercase",
+              letterSpacing: "1px",
+              whiteSpace: "nowrap",
+            }}
+          >
+            WAYBILL{"  "}
+            <span style={{ letterSpacing: 0 }}>{order.orderId}</span>
+          </div>
+          <div style={{ marginTop: 1, color: MUTED, fontSize: "11px" }}>
+            {formatWaybillDate(order.createdAt)}
+          </div>
         </div>
+        <div style={{ width: 1, alignSelf: "stretch", background: DIVIDER, flexShrink: 0 }} />
+        {/* Center: waybill QR (88px — bigger for faster scans; the two
+            vertical borders beside it stretch to the new header height and
+            stay flush on both sides) */}
         <div
           style={{
+            flex: "0 0 auto",
             display: "flex",
             alignItems: "center",
-            gap: 10,
-            width: "73%",
-            marginTop: 6,
+            justifyContent: "center",
+            padding: "0 6px",
           }}
         >
-          <div style={{ flex: 1, height: 1, background: "#000" }} />
-          <span style={{ fontWeight: 500, fontSize: "13px", letterSpacing: "6px", marginRight: 6 }}>
-            WAYBILL
-          </span>
-          <div style={{ flex: 1, height: 1, background: "#000" }} />
+          <WaybillQRCode value={order.orderId} size={88} level="M" />
         </div>
-      </div>
-      <div
-        style={{
-          ...B(["b"]),
-          // Tightened padding: 110px QR + 2×0.04in (3.84px) = 117.7px, which
-          // fits the 1.24in (119px) header row with ~1px of headroom.
-          padding: "0.04in",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <WaybillQRCode value={order.orderId} size={110} level="M" />
+        <div style={{ width: 1, alignSelf: "stretch", background: DIVIDER, flexShrink: 0 }} />
+        {/* Right: merchant logo alongside the name — the logo+name pair is
+            centered inside the column (reads as the middle of the top-right
+            box). The logo is enlarged (up to 52px tall, 60% of the column)
+            while staying under the header's 76px max height. */}
+        <div
+          style={{
+            flex: "1 1 36%",
+            paddingLeft: 8,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+            overflow: "hidden",
+            minWidth: 0,
+          }}
+        >
+          {logoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoUrl}
+              alt={merchantName}
+              style={{
+                maxWidth: "58%",
+                height: "auto",
+                maxHeight: 52,
+                objectFit: "contain",
+                display: "block",
+                flexShrink: 0,
+              }}
+            />
+          )}
+          <span
+            style={{
+              flex: "0 1 auto",
+              fontWeight: 800,
+              fontSize: "12px",
+              textAlign: "right",
+              overflowWrap: "anywhere",
+              wordBreak: "break-word",
+              lineHeight: 1.2,
+              minWidth: 0,
+              maxHeight: 44,
+              overflow: "hidden",
+            }}
+          >
+            {merchantName}
+          </span>
+        </div>
       </div>
 
-      {/* ── ROW 2: SHIPMENT DETAILS | SHIP TO (RECEIVER) | SELLER / MERCHANT | TOTAL C.O.D. DUE ── */}
-      <div
-        style={{
-          ...B(["r", "b"]),
-          display: "grid",
-          gridTemplateRows: "1fr auto",
-          overflow: "hidden",
-        }}
-      >
-        <div>
-          <div style={TITLE_BAND}>SHIPMENT DETAILS</div>
-          <div style={BODY}>
-            <div style={{ fontWeight: 700 }}>
-              Order ID: <span style={{ fontWeight: 400 }}>{order.orderId}</span>
-            </div>
-            <div style={{ marginTop: 3 }}>
-              <span style={{ fontWeight: 700 }}>Date:</span> {formatDate(order.createdAt)}
-            </div>
+      {/* ── HEADER ACCENT BAR: 18% orange / 82% blue (inline styles so
+          Tailwind purging can never strip the colors) ── */}
+      <div style={{ display: "flex", height: 4, margin: "2px 0", flexShrink: 0 }}>
+        <div style={{ width: "18%", backgroundColor: ORANGE, height: "4px" }} />
+        <div style={{ width: "82%", backgroundColor: BLUE, height: "4px" }} />
+      </div>
+
+      {/* ── MIDDLE ROW: customer info (left) | parcel value box (right) ──
+          Fixed height (flexShrink 0): the address is clamped to 2 lines, so
+          this band always renders fully — the wrapped address is never cut
+          mid-line the way a shrinkable overflow:hidden band would cut it. */}
+      <div style={{ display: "flex", gap: 10, flexShrink: 0 }}>
+        <div style={{ flex: "0 0 55%", minWidth: 0, fontSize: "11.5px" }}>
+          <SectionTitleAr>معلومات الزبون</SectionTitleAr>
+          <div style={{ display: "grid", rowGap: 2 }}>
+            <InfoRow label="Phone Number:" value={order.customerPhone || "—"} />
+            <InfoRow label="Receiver:" value={order.customerName || "—"} />
+            <InfoRow label="Address:" value={address || "—"} clamp />
           </div>
         </div>
-        <div style={{ borderTop: "1px solid #000", padding: "5px 7px", fontWeight: 700 }}>
-          Packages: <span style={{ fontWeight: 400 }}>{packages}</span>
-        </div>
-      </div>
-      <div style={{ ...B(["r", "b"]), overflow: "hidden" }}>
-        <div style={TITLE_BAND}>SHIP TO (RECEIVER)</div>
-        <div style={BODY}>
+        <div
+          style={{
+            flex: 1,
+            border: `1px solid ${DIVIDER}`,
+            padding: "4px 10px",
+            boxSizing: "border-box",
+          }}
+        >
+          <SectionTitleAr>قيمة الطرد</SectionTitleAr>
           <div>
-            <span style={{ fontWeight: 700 }}>Name:</span> {order.customerName || "—"}
+            <span style={{ fontWeight: 800, fontSize: "18px" }}>
+              {codUsd.toFixed(2)}
+            </span>{" "}
+            <span style={{ fontWeight: 700, fontSize: "11px" }}>USD</span>
           </div>
-          <div style={{ marginTop: 3 }}>
-            <span style={{ fontWeight: 700 }}>Phone:</span> {order.customerPhone || "—"}
-          </div>
-        </div>
-      </div>
-      <div style={{ ...B(["r", "b"]), overflow: "hidden" }}>
-        <div style={TITLE_BAND}>SELLER / MERCHANT</div>
-        <div style={BODY}>
+          <div style={{ height: 1, background: "#E2E8F0", margin: "3px 0" }} />
           <div>
-            <span style={{ fontWeight: 700 }}>Name:</span> {merchantName}
-          </div>
-          <div style={{ marginTop: 3 }}>
-            <span style={{ fontWeight: 700 }}>Phone:</span> {merchantPhone}
+            <span style={{ fontWeight: 800, fontSize: "16px" }}>
+              {formatLbp(codLbp)}
+            </span>{" "}
+            <span style={{ fontWeight: 700, fontSize: "11px" }}>LBP</span>
           </div>
         </div>
       </div>
-      <div style={{ ...B(["b"]), overflow: "hidden" }}>
-        <div style={TITLE_BAND}>TOTAL C.O.D. DUE</div>
-        <div style={{ ...BODY, fontWeight: 700, fontSize: "15px", lineHeight: 1.45 }}>
-          <div>USD: {codUsd.toFixed(2)}</div>
-          <div>LBP: {formatLbp(codLbp)}</div>
+
+      <div style={HDivider} />
+
+      {/* ── LOWER ROW: special instructions (left) | seller info (right) ──
+          Fixed height too; long notes are clamped to 2 lines instead. */}
+      <div style={{ display: "flex", gap: 10, flexShrink: 0 }}>
+        <div style={{ flex: "0 0 55%", minWidth: 0, fontSize: "11.5px" }}>
+          <SectionTitleAr>تعليمات خاصة</SectionTitleAr>
+          {notes ? (
+            <div
+              dir="auto"
+              style={{
+                whiteSpace: "pre-wrap",
+                fontSize: "11px",
+                lineHeight: 1.25,
+                wordBreak: "break-word",
+                overflowWrap: "anywhere",
+                display: "-webkit-box",
+                WebkitBoxOrient: "vertical",
+                WebkitLineClamp: 2,
+                overflow: "hidden",
+              }}
+            >
+              {notes}
+            </div>
+          ) : (
+            <div style={{ minHeight: 13 }} />
+          )}
+        </div>
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            fontSize: "11.5px",
+            borderLeft: `1px solid ${DIVIDER}`,
+            paddingLeft: 10,
+          }}
+        >
+          <SectionTitleAr>معلومات البائع</SectionTitleAr>
+          <div style={{ display: "grid", rowGap: 2 }}>
+            <InfoRow label="Seller:" value={merchantName} />
+            <InfoRow label="Phone Number:" value={merchantPhone} />
+          </div>
         </div>
       </div>
 
-      {/* ── ROW 3: Address | Ex-Change ── */}
-      <div
-        style={{
-          ...B(["r", "b"]),
-          gridColumn: "1 / 4",
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          padding: "0 10px",
-          fontSize: "13px",
-          overflow: "hidden",
-        }}
-      >
-        <b>Address:</b>
-        {address ? (
-          // Wraps onto as many lines as needed (the grid row grows with it);
-          // break-word/anywhere prevents a single long token from overflowing.
-          <span style={{ flex: 1, minWidth: 0, whiteSpace: "normal", wordBreak: "break-word", overflowWrap: "anywhere", lineHeight: 1.35 }}>
-            {address}
-          </span>
-        ) : (
-          <span style={{ flex: 1, height: 0, borderBottom: "1px solid #000" }} />
-        )}
-      </div>
-      {/* ── ROW 4: Special Instructions | Open Parcel Allowed ── */}
-      <div
-        style={{
-          ...B(["r", "b"]),
-          gridColumn: "1 / 4",
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          padding: "0 10px",
-          fontSize: "13px",
-          overflow: "hidden",
-        }}
-      >
-        <b>Special Instructions:</b>
-        {notes ? (
-          <span style={{ whiteSpace: "pre-wrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            {notes}
-          </span>
-        ) : (
-          <span style={{ flex: 1, height: 0, borderBottom: "1px solid #000" }} />
-        )}
-      </div>
-      {/* Single spanning cell for all three checkboxes (rows 3–4, column 4):
-          `distribute` gives Exchange / Open Parcel Allowed / Fragile identical
-          vertical spacing, and border={["b"]} keeps only the closing line. */}
-      <CheckboxCell
-        items={[
-          { label: "Exchange", checked: !!order.hasExchange },
-          { label: "Open Parcel Allowed", checked: !!order.openParcelAllowed },
-          { label: "Fragile", checked: !!order.isFragile },
-        ]}
-        colStart={4}
-        colSpan={1}
-        rowStart={3}
-        rowSpan={2}
-        distribute
-      />
+      <div style={HDivider} />
 
-      {/* ── ROW 5: Arabic declaration + Signature (single full-width cell) ── */}
+      {/* ── OPTIONS & PACKAGE STRIP: package count | flag checkboxes ── */}
       <div
         style={{
-          gridColumn: "1 / 5",
           display: "flex",
           alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          padding: "0 6px",
-          overflow: "hidden",
+          gap: 10,
+          padding: "2px 0",
+          fontSize: "11px",
+          flexWrap: "wrap",
+          flexShrink: 0,
         }}
       >
-        <span dir="rtl" lang="ar" style={{ fontSize: "12px", whiteSpace: "nowrap", lineHeight: 1.2 }}>
+        <span
+          style={{
+            fontWeight: 800,
+            textTransform: "uppercase",
+            letterSpacing: "0.5px",
+            fontSize: "10.5px",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {packages} PACKAGE{packages > 1 ? "S" : ""}
+        </span>
+        <span style={{ width: 1, height: 16, background: DIVIDER }} />
+        <FlagBox checked={!!order.hasExchange} label="Exchange" />
+        <FlagBox checked={!!order.openParcelAllowed} label="Open parcel allowed" />
+        <FlagBox checked={!!order.isFragile} label="Fragile" />
+      </div>
+
+      {/* ── FOOTER: print timestamp | Arabic declaration (no signature line) ── */}
+      <div
+        style={{
+          marginTop: "auto",
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          padding: "2px 0 0",
+          flexShrink: 0,
+        }}
+      >
+        <span style={{ fontSize: "9.5px", color: MUTED, whiteSpace: "nowrap" }}>
+          Printed {printedAt}
+        </span>
+        <span style={{ width: 1, height: 14, background: DIVIDER, flexShrink: 0 }} />
+        <span
+          dir="rtl"
+          lang="ar"
+          style={{
+            flex: 1,
+            textAlign: "right",
+            fontSize: "10.5px",
+            lineHeight: 1.25,
+            minWidth: 0,
+          }}
+        >
           يؤكد المرسل أن هذا الطرد لا يحتوي على أية مواد محظورة أو ممنوعة قانوناً.
         </span>
-        <span style={{ display: "flex", alignItems: "center", gap: 8, flex: "0 1 auto", minWidth: 0 }}>
-          <b style={{ fontSize: "13px", flexShrink: 0 }}>Signature:</b>
-          <span style={{ flex: 1, minWidth: "1.2in", height: 0, borderBottom: "1px solid #000" }} />
-        </span>
-      </div>
-      </div>
-      {/* ── Footer: print date/time (Beirut time) in the white band below the frame ── */}
-      <div
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: "0.09in",
-          textAlign: "center",
-          fontSize: "8px",
-          letterSpacing: "0.2px",
-          color: "#000",
-        }}
-      >
-        Printed: {printedAt}
       </div>
     </div>
   );
@@ -606,21 +651,47 @@ export default function PrintPage() {
           : [0, 0];
 
         for (let i = 0; i < cards.length; i++) {
-          // toCanvas() resolves to the rendered <canvas> at runtime; the
-          // library types it as the worker chain, hence the cast.
-          const canvas = (await html2pdf.default()
-            .set({
-              margin: 0,
-              image: { type: "jpeg" },
-              html2canvas: {
-                scale: 2,
-                useCORS: true,
-                backgroundColor: "#ffffff",
-                logging: false,
-              },
-            })
-            .from(cards[i])
-            .toCanvas()) as unknown as HTMLCanvasElement;
+          const slot = cards[i];
+          // A5 mode nests the unscaled 6×4 card inside a transform:scale(0.9)
+          // wrapper within a 5.4×3.6in overflow:hidden slot. html2canvas
+          // ignores the CSS transform when rasterizing, so capturing the slot
+          // directly clips the RIGHT 0.6in and BOTTOM 0.4in of the card —
+          // exactly the cut-off package row / footer seen in the PDF.
+          // Neutralize the transform + clip for the capture (the PDF placement
+          // below already scales the image into the A5 slot), then restore.
+          const wrap = slot.firstElementChild as HTMLElement | null;
+          const prevSlotOverflow = slot.style.overflow;
+          const prevWrapTransform = wrap ? wrap.style.transform : "";
+          const target: HTMLElement =
+            isA5 && wrap ? wrap : slot;
+          if (isA5 && wrap) {
+            slot.style.overflow = "visible";
+            wrap.style.transform = "none";
+          }
+
+          let canvas: HTMLCanvasElement;
+          try {
+            // toCanvas() resolves to the rendered <canvas> at runtime; the
+            // library types it as the worker chain, hence the cast.
+            canvas = (await html2pdf.default()
+              .set({
+                margin: 0,
+                image: { type: "jpeg" },
+                html2canvas: {
+                  scale: 2,
+                  useCORS: true,
+                  backgroundColor: "#ffffff",
+                  logging: false,
+                },
+              })
+              .from(target)
+              .toCanvas()) as unknown as HTMLCanvasElement;
+          } finally {
+            if (isA5 && wrap) {
+              slot.style.overflow = prevSlotOverflow;
+              wrap.style.transform = prevWrapTransform;
+            }
+          }
 
           const imgData = canvas.toDataURL("image/jpeg", 0.95);
           if (isA5) {
@@ -674,6 +745,13 @@ export default function PrintPage() {
           }
           body * { visibility: hidden; }
           #print-container, #print-container * { visibility: visible; }
+          /* Preserve the colored accents (orange/blue header bar, gray
+             dividers, filled checkboxes) — browsers drop backgrounds by
+             default unless color adjust is forced. */
+          #print-container, #print-container * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
           #print-container {
             position: absolute;
             left: 0;
@@ -715,6 +793,10 @@ export default function PrintPage() {
           }
           body * { visibility: hidden; }
           #print-container, #print-container * { visibility: visible; }
+          #print-container, #print-container * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
           #print-container {
             position: absolute;
             left: 0;
@@ -752,14 +834,6 @@ export default function PrintPage() {
           .waybill-label.pair-end:last-child {
             page-break-after: auto !important;
             break-after: auto !important;
-          }
-          /* Tighten the card's decorative white sticker bands for A5 paper:
-             the bordered frame starts 0.12in from the top instead of 0.305in.
-             The "Printed:" footer is absolutely positioned against the card's
-             bottom edge, so it stays below the frame in either mode. Label
-             mode keeps the original sticker bands untouched. */
-          .waybill-label .waybill-card {
-            padding: 0.12in 0.115in 0.16in !important;
           }
         }
       `,
@@ -826,17 +900,42 @@ export default function PrintPage() {
                     marginBottom: `${A5_PAPER.gapIn}in`,
                     boxShadow: "none",
                   }
-                : { marginBottom: "16px", boxShadow: "0 2px 10px rgba(0,0,0,0.35)" }
+                : {
+                    // Label mode: give the slot the exact 6×4in page size on
+                    // screen too, so the height:100% card fills it exactly
+                    // (the @media print rule above already forces this).
+                    width: "6in",
+                    height: "4in",
+                    boxSizing: "border-box",
+                    overflow: "hidden",
+                    marginBottom: "16px",
+                    boxShadow: "0 2px 10px rgba(0,0,0,0.35)",
+                  }
             }
           >
             <div
               style={
                 paper === "a5"
                   ? {
+                      // The scaled wrapper keeps the unscaled 6×4 footprint
+                      // so the height:100% card fills 4in exactly, then the
+                      // 0.9 scale shrinks it into the 5.4×3.6in A5 slot.
+                      width: "6in",
+                      height: "4in",
+                      boxSizing: "border-box",
                       transform: `scale(${A5_PAPER.scale})`,
                       transformOrigin: "top left",
                     }
-                  : undefined
+                  : {
+                      // Label mode: the wrapper MUST have an explicit height,
+                      // otherwise the card's height:100% resolves against an
+                      // auto-height block (= content height). A content-taller
+                      // card then overflowed the 6×4 slot and the slot's
+                      // overflow:hidden clipped the bottom black border.
+                      width: "100%",
+                      height: "100%",
+                      boxSizing: "border-box",
+                    }
               }
             >
               <WaybillCard order={o} printedAt={printedAt} />
