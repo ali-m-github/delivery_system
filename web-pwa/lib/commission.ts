@@ -415,9 +415,18 @@ export interface CommissionOrderRow extends CommissionOrderInput {
 /**
  * (C) Collected/gross for a single order, per currency. The delivery flow
  * copies the order amount into `collected*` on delivery (and returns reset
- * them to 0); the schema default is 0, so `??` alone is unreliable — only a
- * POSITIVE collected amount is authoritative, otherwise fall back to the
+ * them to 0); the schema default is 0, so `??` alone is unreliable — a
+ * RECORDED collected amount is authoritative, otherwise fall back to the
  * order amount. This is the rule the settlements enrichment already used.
+ *
+ * Signs: an order may carry a NEGATIVE amount when it represents money paid
+ * OUT rather than collected (customer refund + parcel taken back, or an
+ * amount paid on a merchant's behalf). A recorded negative `collected*` is
+ * therefore authoritative too — it is what the driver actually handed over,
+ * which can differ from the declared `amount*` — so the test is "was a value
+ * recorded" (`!= null && !== 0`) and NOT "is it positive". Commission is a
+ * flat per-parcel rate that never reads these fields, so a signed gross can
+ * neither inflate nor invert a driver's fee.
  */
 /** Subset of an order row needed for gross/collected math (no zoneId). */
 export type GrossOrderInput = Pick<
@@ -425,11 +434,19 @@ export type GrossOrderInput = Pick<
   "amountUsd" | "amountLbp" | "collectedUsd" | "collectedLbp"
 >;
 
+function pickRecordedGross(
+  collected: number | null | undefined,
+  amount: number | null | undefined,
+): number {
+  const c = collected ?? 0;
+  return c !== 0 ? c : (amount ?? 0);
+}
+
 export function grossUsd(order: GrossOrderInput): number {
-  return (order.collectedUsd ?? 0) > 0 ? (order.collectedUsd as number) : (order.amountUsd ?? 0);
+  return pickRecordedGross(order.collectedUsd, order.amountUsd);
 }
 export function grossLbp(order: GrossOrderInput): number {
-  return (order.collectedLbp ?? 0) > 0 ? (order.collectedLbp as number) : (order.amountLbp ?? 0);
+  return pickRecordedGross(order.collectedLbp, order.amountLbp);
 }
 
 /**

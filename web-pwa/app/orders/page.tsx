@@ -26,6 +26,16 @@ import UniversalStaffScannerModal from "@/components/orders/UniversalStaffScanne
 import { hasPermission } from "@/lib/permissions";
 import { styleWorksheet, downloadWorkbook } from "@/lib/excel-export";
 import { getReasonLabel } from "@/lib/driver-reasons";
+import { MONEY_REASON_PRESETS } from "@/lib/order-money";
+
+// A negative order amount is a payout (refund / paid on someone's behalf), not a
+// price. Whenever one is entered the office user must pick why, and the reason is
+// stored in the order history by the API so the entry stays explainable later.
+const isNegativeMoney = (values: string[]): boolean =>
+  values.some((v) => {
+    const n = parseFloat(v);
+    return Number.isFinite(n) && n < 0;
+  });
 
 // ─── Header Alias Mapping for Bulk Upload ─────────────────────────────────────
 const HEADER_ALIASES: Record<string, string> = {
@@ -608,6 +618,9 @@ function OrdersPageInner() {
     amountLbp: "",
     packages: "1",
     notes: "",
+    // Sent only alongside a negative price; the API records it in the order
+    // history (see lib/order-money.ts).
+    moneyReason: "",
   });
   const [submitting, setSubmitting] = useState(false);
   // ── Bulk CSV Upload Handler ──
@@ -960,6 +973,8 @@ function OrdersPageInner() {
     isFragile: false,
     extraShipping: "",
     notes: "",
+    // Required only when a money field is negative (see isNegativeMoney).
+    moneyReason: "",
   });
 
   // ── Assign Driver Modal ──
@@ -1435,6 +1450,16 @@ function OrdersPageInner() {
       resolvedMerchantId = matchedSeller.id;
     }
 
+    // A negative price is a payout (refund / paid on someone's behalf), so it
+    // must carry a reason, exactly like the edit form. Validated here for an
+    // instant message; the API enforces it again.
+    if (isNegativeMoney([formData.price, formData.amountLbp])) {
+      if (!formData.moneyReason) {
+        alert("Please choose a reason for the negative amount.");
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/orders", {
@@ -1464,6 +1489,7 @@ function OrdersPageInner() {
           amountLbp: "",
           packages: "1",
           notes: "",
+          moneyReason: "",
         });
         setZoneInput("");
         await fetchOrders();
@@ -2598,6 +2624,9 @@ function OrdersPageInner() {
       isFragile: !!order.isFragile,
       extraShipping: (order as any).extraShipping?.toString() || "0",
       notes: order.notes || "",
+      // Always start blank: an existing negative amount still needs its own
+      // reason recorded for this particular save.
+      moneyReason: "",
     });
   };
 
@@ -2619,6 +2648,20 @@ function OrdersPageInner() {
       payload.amountUsd = parseFloat(editFormData.amountUsd) || 0;
       payload.amountLbp = parseFloat(editFormData.amountLbp) || 0;
       payload.extraShipping = parseFloat(editFormData.extraShipping) || 0;
+
+      // A negative amount is a payout, so the API demands a reason alongside it.
+      // Checking here gives an instant message instead of a round trip.
+      const negativeEntered = isNegativeMoney([
+        editFormData.amountUsd,
+        editFormData.amountLbp,
+      ]);
+      if (negativeEntered) {
+        if (!editFormData.moneyReason) {
+          alert("Please choose a reason for the negative amount.");
+          return;
+        }
+        payload.moneyReason = editFormData.moneyReason;
+      }
     }
     // Changing the seller requires MANAGE_MERCHANTS (ADMIN bypasses); the
     // server enforces the same rule.
@@ -4216,6 +4259,31 @@ function OrdersPageInner() {
                       className="px-2 py-1.5 text-xs rounded bg-slate-950 border border-gray-700 text-white placeholder-gray-600 focus:border-cyan-500 outline-none transition-colors"
                     />
                   </div>
+                  {/* Payout reason — appears only when a negative amount is typed */}
+                  {isNegativeMoney([formData.price, formData.amountLbp]) && (
+                    <div className="flex flex-col gap-1 min-w-[180px]">
+                      <label className="text-[10px] text-amber-400 font-mono uppercase">
+                        Reason (required)
+                      </label>
+                      <select
+                        value={formData.moneyReason}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            moneyReason: e.target.value,
+                          })
+                        }
+                        className="px-2 py-1.5 text-xs rounded bg-slate-950 border border-amber-500/40 text-white focus:border-cyan-500 outline-none transition-colors"
+                      >
+                        <option value="">Select a reason…</option>
+                        {MONEY_REASON_PRESETS.map((preset) => (
+                          <option key={preset} value={preset}>
+                            {preset}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                   {/* Ex Shipping */}
                   <div className="flex flex-col gap-1 min-w-[80px]">
                     <label className="text-[10px] text-gray-500 font-mono uppercase">
@@ -5610,6 +5678,10 @@ function OrdersPageInner() {
                       <label className="block text-xs font-medium text-gray-500 mb-1.5">
                         Amount $
                       </label>
+                      <p className="text-[10px] text-gray-500 mb-1.5 -mt-1">
+                        Negative = money paid out (refund, or paid
+                        on behalf of a merchant)
+                      </p>
                       <input
                         type="number"
                         step="0.01"
@@ -5651,6 +5723,7 @@ function OrdersPageInner() {
                       <input
                         type="number"
                         step="0.01"
+                        min="0"
                         value={editFormData.extraShipping}
                         onChange={(e) =>
                           setEditFormData((p) => ({
@@ -5661,6 +5734,45 @@ function OrdersPageInner() {
                         className="w-full px-4 py-2.5 text-sm rounded-xl bg-white/5 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-cyan-500/50 transition-all duration-200"
                       />
                     </div>
+
+                    {/* Payout reason — mandatory for a negative amount */}
+                    {isNegativeMoney([
+                      editFormData.amountUsd,
+                      editFormData.amountLbp,
+                    ]) && (
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-medium text-amber-400 mb-1.5">
+                          Reason for negative amount *
+                        </label>
+                        <select
+                          value={editFormData.moneyReason}
+                          onChange={(e) =>
+                            setEditFormData((p) => ({
+                              ...p,
+                              moneyReason: e.target.value,
+                            }))
+                          }
+                          className="w-full px-4 py-2.5 text-sm rounded-xl bg-white/5 border border-amber-500/40 text-white focus:outline-none focus:border-cyan-500/50 transition-all duration-200"
+                        >
+                          <option value="" className="bg-[#0d1220]">
+                            Select a reason…
+                          </option>
+                          {MONEY_REASON_PRESETS.map((preset) => (
+                            <option
+                              key={preset}
+                              value={preset}
+                              className="bg-[#0d1220]"
+                            >
+                              {preset}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="text-[10px] text-gray-500 mt-1">
+                          Saved in the order history so this payout stays
+                          explainable later.
+                        </p>
+                      </div>
+                    )}
                   </>
                 )}
 
@@ -6677,7 +6789,43 @@ function OrdersPageInner() {
                                    focus:shadow-[0_0_12px_rgba(6,182,212,0.15)]
                                    transition-all duration-200"
                       />
+                      <p className="text-[10px] text-gray-500 mt-1">
+                        Negative = money paid out (refund, or paid
+                        on behalf of a merchant)
+                      </p>
                     </div>
+
+                    {/* Payout reason — mandatory for a negative amount */}
+                    {isNegativeMoney([formData.price, formData.amountLbp]) && (
+                      <div>
+                        <label className="block text-xs font-medium text-amber-400 mb-1.5">
+                          Reason for negative amount *
+                        </label>
+                        <select
+                          value={formData.moneyReason}
+                          onChange={(e) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              moneyReason: e.target.value,
+                            }))
+                          }
+                          className="w-full px-4 py-2.5 text-sm rounded-xl bg-white/5 border border-amber-500/40 text-white focus:outline-none focus:border-cyan-500/50 transition-all duration-200"
+                        >
+                          <option value="" className="bg-[#0d1220]">
+                            Select a reason…
+                          </option>
+                          {MONEY_REASON_PRESETS.map((preset) => (
+                            <option
+                              key={preset}
+                              value={preset}
+                              className="bg-[#0d1220]"
+                            >
+                              {preset}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
 
                     {/* Ex Shipping */}
                     <div>

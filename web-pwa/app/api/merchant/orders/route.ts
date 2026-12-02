@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { ensureFallbackZone } from "@/lib/zoneMatcher";
 import { generateTrackToken } from "@/lib/tracking";
 import { requireServerRole } from "@/lib/server-permissions";
+import { validateOrderMoney } from "@/lib/order-money";
 
 // Shared Prisma client singleton (see lib/prisma.ts) — one client per process, reused across requests.
 
@@ -66,14 +67,26 @@ export async function POST(request: Request) {
         { status: 400 },
       );
 
-    const parsedPrice = parseFloat(finalPrice);
-    const amountUsd = isNaN(parsedPrice) ? 0 : parsedPrice;
+    // ── Money validation ──────────────────────────────────────────────────
+    // Negative order values (money paid out instead of collected) are an
+    // office-staff capability only. A merchant must never be able to credit
+    // their own account, so `allowSigned` is hard-coded false here: any
+    // negative money field is rejected with 400.
+    const money = validateOrderMoney({
+      values: {
+        amountUsd: finalPrice,
+        amountLbp: body.amountLbp,
+        extraShipping: body.extraShipping,
+      },
+      allowSigned: false,
+    });
+    if (!money.ok) {
+      return NextResponse.json({ error: money.error }, { status: 400 });
+    }
 
-    const parsedLbp = parseFloat(body.amountLbp);
-    const amountLbp = isNaN(parsedLbp) ? 0 : parsedLbp;
-
-    const parsedExtraShipping = parseFloat(body.extraShipping);
-    const extraShipping = isNaN(parsedExtraShipping) ? 0 : parsedExtraShipping;
+    const amountUsd = money.values.amountUsd ?? 0;
+    const amountLbp = money.values.amountLbp ?? 0;
+    const extraShipping = money.values.extraShipping ?? 0;
 
     const parsedPackages = parseInt(body.packages);
     const packages = isNaN(parsedPackages) ? 1 : parsedPackages;

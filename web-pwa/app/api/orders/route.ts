@@ -22,6 +22,11 @@ import {
   requireServerPermission,
 } from "@/lib/server-permissions";
 import { hasPermission } from "@/lib/permissions";
+import {
+  parseFiniteNumber,
+  validateOrderMoney,
+  type MoneyField,
+} from "@/lib/order-money";
 
 // Mirror of the client-side comma-search matcher: does a search token match an
 // order by orderId (exact / RTS-"R" variant / suffix) or by trailing phone
@@ -484,11 +489,37 @@ export async function POST(request: Request) {
     // Attribute the order to the authenticated creator (server-side).
     const creatorId = auth.user.id;
 
+    // Money validation (shared with PATCH): amounts are normally non-negative,
+    // but a NEGATIVE amountUsd/amountLbp is a legitimate "payout order" (money
+    // paid out to a customer, or paid on a merchant's behalf) and is accepted
+    // for actors holding ORDERS_FINANCIAL — with a mandatory reason so the
+    // order history explains it later.
     const parsedPrice = parseFloat(finalPrice);
-    const amountUsd = isNaN(parsedPrice) ? 0 : parsedPrice;
+    const rawAmountLbp = parseFloat(body.amountLbp);
 
-    const parsedExtraShipping = parseFloat(body.extraShipping);
-    const extraShipping = isNaN(parsedExtraShipping) ? 0 : parsedExtraShipping;
+    const money = validateOrderMoney({
+      values: {
+        amountUsd: isNaN(parsedPrice) ? 0 : parsedPrice,
+        amountLbp: isNaN(rawAmountLbp) ? 0 : rawAmountLbp,
+        extraShipping: body.extraShipping,
+      },
+      // A created order is not tied to a role whitelist, so any non-driver /
+      // non-merchant actor may attempt a signed value; the financial
+      // permission below is what actually authorizes it.
+      allowSigned: auth.user.role !== "DRIVER" && auth.user.role !== "MERCHANT",
+      requireFinancialForSigned: true,
+      actor: auth.user,
+      moneyReason: body.moneyReason,
+    });
+    if (!money.ok) {
+      return NextResponse.json({ error: money.error }, { status: 400 });
+    }
+
+    const amountUsd = money.values.amountUsd ?? 0;
+    const extraShipping = money.values.extraShipping ?? 0;
+    // NOTE: `amountLbp` is validated here (sign consistency with USD) but is not
+    // persisted by this endpoint — unchanged from before, which has always
+    // created orders with the schema-default LBP of 0.
 
     const parsedPackages = parseInt(body.packages);
     const packages = isNaN(parsedPackages) ? 1 : parsedPackages;
@@ -525,11 +556,15 @@ export async function POST(request: Request) {
         history: {
           create: {
             // Tag the creation entry when the order came through an import
-            // tool, so the order history shows which option created it.
+            // tool, so the order history shows which option created it. A
+            // negative (payout) order also records its mandatory reason.
             action:
-              body.importSource === "bulk-csv"
+              (body.importSource === "bulk-csv"
                 ? "Order Created (Imported via Bulk Excel/CSV)"
-                : "Order Created",
+                : "Order Created") +
+              (money.hasNegative && money.moneyReason
+                ? ` | Payout reason: ${money.moneyReason}`
+                : ""),
             location: "WAREHOUSE",
             userId: creatorId,
           },
@@ -678,17 +713,8 @@ const FINANCIAL_FIELDS = new Set<string>([
   "collectedLbp",
 ]);
 
-function parseFiniteNumber(value: unknown): number | null {
-  let num: number;
-  if (typeof value === "number") {
-    num = value;
-  } else if (typeof value === "string" && value.trim() !== "") {
-    num = parseFloat(value);
-  } else {
-    return null;
-  }
-  return Number.isFinite(num) ? num : null;
-}
+// `parseFiniteNumber` now lives in lib/order-money.ts (single parser shared by
+// every order money path).
 
 export async function PATCH(request: Request) {
   const auth = await requireAuthenticatedSession(request);
@@ -958,25 +984,45 @@ export async function PATCH(request: Request) {
       );
     }
 
-    // ── Numeric validation (reject NaN / non-finite / negative values) ─────
-    const numericFields = [
-      "amountUsd",
-      "amountLbp",
-      "extraShipping",
-      "collectedUsd",
-      "collectedLbp",
-    ] as const;
-    for (const field of numericFields) {
-      if (data[field] !== undefined) {
-        const parsed = parseFiniteNumber(data[field]);
-        if (parsed === null || parsed < 0) {
-          return NextResponse.json(
-            { error: `Invalid value for ${field}` },
-            { status: 400 },
-          );
-        }
-        (data as Record<string, unknown>)[field] = parsed;
-      }
+    // Set when a negative money value is accepted: recorded in the order
+    // history so a future reader knows why the order carries a payout value.
+    let moneyReasonNote: string | null = null;
+
+    // ── Money validation (shared with POST — lib/order-money.ts) ───────────
+    // NaN / non-finite is rejected for every role, exactly as before. NEGATIVE
+    // amounts are now accepted, but only through the staff whitelist path: a
+    // negative represents money paid OUT (customer refund + parcel collected
+    // back, or paid on a merchant's behalf) and is legitimate ledger input.
+    // Drivers and merchants keep the old non-negative behaviour so neither can
+    // mint a credit for themselves, and every negative save must carry a reason
+    // which is recorded in the order history below.
+    const money = validateOrderMoney({
+      values: data as Record<string, unknown>,
+      allowSigned: allowedFields === STAFF_UPDATABLE_FIELDS,
+      // A driver delivering an order the office already marked as a payout
+      // settles it from his own cash, so he must be able to record the same
+      // negative in `collected*`. Bounded by the declared amount.
+      allowSignedCollectedWithin:
+        allowedFields === DRIVER_UPDATABLE_FIELDS
+          ? {
+              amountUsd: existing.amountUsd,
+              amountLbp: existing.amountLbp,
+            }
+          : null,
+      actor,
+      moneyReason: body.moneyReason,
+    });
+    if (!money.ok) {
+      return NextResponse.json({ error: money.error }, { status: 400 });
+    }
+    for (const [field, value] of Object.entries(money.values) as [
+      MoneyField,
+      number,
+    ][]) {
+      (data as Record<string, unknown>)[field] = value;
+    }
+    if (money.hasNegative && money.moneyReason) {
+      moneyReasonNote = `Payout reason: ${money.moneyReason}`;
     }
 
     if (data.packages !== undefined) {
@@ -1059,6 +1105,9 @@ export async function PATCH(request: Request) {
     // client sends is ignored (accepted only for compatibility), so a crafted
     // financialStatus can no longer fabricate WO/RTS/... states here.
     const changes: string[] = [];
+    // Surface the mandatory payout reason in the order history alongside the
+    // price change, so a negative amount is never an unexplained number.
+    if (moneyReasonNote) changes.push(moneyReasonNote);
     const newLocation =
       typeof data.location === "string" ? data.location : existing.location;
     const locationChanged = newLocation !== existing.location;

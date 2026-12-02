@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { ensureFallbackZone } from "@/lib/zoneMatcher";
 import { generateTrackTokens } from "@/lib/tracking";
 import { requireServerRole } from "@/lib/server-permissions";
+import { validateOrderMoney } from "@/lib/order-money";
 
 // Shared Prisma client singleton (see lib/prisma.ts) — one client per process, reused across requests.
 
@@ -150,6 +151,7 @@ export async function POST(request: Request) {
     const defaultZoneId = await ensureFallbackZone();
 
     // ── Step 4: Map & sanitize rows ─────────────────────────────────────
+    const moneyErrors: { row: number; orderId: string; error: string }[] = [];
     const trackTokens = await generateTrackTokens(dataRows.length);
     const mappedOrders = dataRows.map((row, index) => {
       const rawOrderId = row[colMapping.orderId]?.trim() || "";
@@ -167,6 +169,18 @@ export async function POST(request: Request) {
       const cleanedAmount = String(rawAmountUsd).replace(/[^0-9.-]/g, "");
       const amountUsd = parseFloat(cleanedAmount);
       const finalAmountUsd = isNaN(amountUsd) ? 0 : amountUsd;
+
+      // Negative order values (money paid out instead of collected) are an
+      // office-staff capability only, so a merchant sheet row may never carry
+      // one. Offending rows are collected and reported below instead of being
+      // silently coerced to a positive.
+      const money = validateOrderMoney({
+        values: { amountUsd: finalAmountUsd },
+        allowSigned: false,
+      });
+      if (!money.ok) {
+        moneyErrors.push({ row: index + startRow + 1, orderId, error: money.error });
+      }
 
       const packages = parseInt(rawPackages, 10);
       const finalPackages = isNaN(packages) || packages < 1 ? 1 : packages;
@@ -191,6 +205,26 @@ export async function POST(request: Request) {
         createdAt: customDate,
       };
     });
+
+    // Refuse the whole import if any row tried to store a negative amount, so a
+    // merchant cannot quietly credit their own ledger. Listing the sheet rows
+    // lets the seller fix the spreadsheet and re-import.
+    if (moneyErrors.length > 0) {
+      const shown = moneyErrors
+        .slice(0, 5)
+        .map((e) => `row ${e.row} (${e.orderId})`)
+        .join(", ");
+      return NextResponse.json(
+        {
+          error:
+            `Negative amounts are not allowed in merchant imports — ${shown}` +
+            (moneyErrors.length > 5
+              ? ` and ${moneyErrors.length - 5} more row(s)`
+              : ""),
+        },
+        { status: 400 },
+      );
+    }
 
     // ── Step 5: Bulk insert with deduplication ──────────────────────────
     // Drop in-sheet duplicates and rows whose tracking ID already exists, so

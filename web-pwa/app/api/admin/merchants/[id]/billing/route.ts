@@ -28,7 +28,13 @@ export async function GET(
     pendingOrders.forEach((order) => {
       totalCollectedUsd += order.collectedUsd ?? 0;
       totalCollectedLbp += order.collectedLbp ?? 0;
-      // Subtracting base delivery fees (amountUsd)
+      // LEGACY / UNUSED BY THE UI: this treats `amountUsd` as the delivery fee,
+      // which is only true for advance orders. Since a negative `amountUsd` now
+      // means "money paid out" (refund / paid on someone's behalf), this maths
+      // would read a −24 payout as a −24 fee and inflate the net. The real
+      // printable statement is app/print/merchants/[id]/payouts/[batchId] and it
+      // uses the zone rate from lib/merchantRates.ts instead. No page fetches
+      // this endpoint — kept for compatibility only, do not reuse as-is.
       totalFeesUsd += order.amountUsd ?? 0;
     });
 

@@ -2182,6 +2182,7 @@ export default function MerchantClient({
                                       <input
                                         type="number"
                                         step="0.01"
+                                        min="0"
                                         value={editForm.price}
                                         onChange={(e) =>
                                           setEditForm({
@@ -2199,6 +2200,7 @@ export default function MerchantClient({
                                       <input
                                         type="number"
                                         step="1"
+                                        min="0"
                                         value={editForm.amountLbp}
                                         onChange={(e) =>
                                           setEditForm({
@@ -2482,6 +2484,7 @@ export default function MerchantClient({
                       <input
                         type="number"
                         step="0.01"
+                        min="0"
                         required
                         value={formData.price}
                         onChange={(e) =>
@@ -2500,6 +2503,7 @@ export default function MerchantClient({
                       <input
                         type="number"
                         step="1"
+                        min="0"
                         value={formData.amountLbp}
                         onChange={(e) =>
                           setFormData({ ...formData, amountLbp: e.target.value })

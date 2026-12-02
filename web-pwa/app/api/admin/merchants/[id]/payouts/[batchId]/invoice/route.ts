@@ -52,6 +52,11 @@ export async function GET(
     }
 
     // ── Build per-order line items (advance orders) ──
+    // LEGACY / UNUSED BY THE UI: reads `amountUsd` as the shipping fee, which
+    // only holds for advance orders. A negative `amountUsd` now means money
+    // paid out, so this line would turn a −24 payout into a −24 fee. The real
+    // invoice is app/print/merchants/[id]/payouts/[batchId]/page.tsx, which uses
+    // cashSellerRate (the resolved zone rate). Kept for compatibility only.
     const orderLines = batch.orders.map((o) => {
       const collectedUsd = o.collectedUsd ?? 0;
       const shippingUsd = o.amountUsd ?? 0;

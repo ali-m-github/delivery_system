@@ -288,6 +288,10 @@ const DRIVER_I18N: Record<Lang, Record<string, string>> = {
     deliveredTitle: "✓ Confirm Delivery",
     expectedCod: "Expected COD",
     actualCollected: "Actual Collected",
+    // A negative order price is money paid OUT (refund / paid on a merchant's
+    // behalf), so the delivery screen must not call it "COD".
+    expectedPayout: "Amount to pay out",
+    actualPaidOut: "Amount actually paid out",
     discrepancyAlert:
       "The collected amount differs from the expected COD. A price adjustment reason is required.",
     adjustReasonLabel: "Price Adjustment Reason (required)",
@@ -401,6 +405,8 @@ const DRIVER_I18N: Record<Lang, Record<string, string>> = {
     deliveredTitle: "✓ تأكيد التسليم",
     expectedCod: "المبلغ المتوقع تحصيله",
     actualCollected: "المبلغ المحصَّل فعلياً",
+    expectedPayout: "المبلغ المستحق دفعه",
+    actualPaidOut: "المبلغ المدفوع فعلياً",
     discrepancyAlert:
       "المبلغ المحصَّل يختلف عن المتوقع. سبب تعديل السعر إلزامي.",
     adjustReasonLabel: "سبب تعديل السعر (إلزامي)",
@@ -2931,45 +2937,64 @@ export default function DriverClient({
               {deliveredModal.orderId}
             </p>
 
-            {/* Expected COD (read-only) */}
-            <div className="mb-4 px-3 py-2.5 rounded-lg bg-white/5 border border-white/10">
-              <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
-                {t("expectedCod")}
-              </span>
-              <div className="flex items-center gap-4 text-sm">
-                <span className="text-green-400 font-mono font-semibold">
-                  ${(deliveredModal.amountUsd ?? 0).toFixed(2)}
-                </span>
-                <span className="text-yellow-400 font-mono font-semibold">
-                  {(deliveredModal.amountLbp ?? 0).toLocaleString()} LL
-                </span>
-              </div>
-            </div>
+            {/* Expected COD / payout (read-only). A negative order price means
+                money goes OUT, so the wording flips and the driver must be able
+                to confirm a negative settlement amount. */}
+            {(() => {
+              const isPayoutOrder = (deliveredModal.amountUsd ?? 0) < 0;
+              return (
+                <>
+                  <div
+                    className={`mb-4 px-3 py-2.5 rounded-lg border ${
+                      isPayoutOrder
+                        ? "bg-amber-500/10 border-amber-500/30"
+                        : "bg-white/5 border-white/10"
+                    }`}
+                  >
+                    <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
+                      {t(isPayoutOrder ? "expectedPayout" : "expectedCod")}
+                    </span>
+                    <div className="flex items-center gap-4 text-sm">
+                      <span
+                        className={`font-mono font-semibold ${
+                          isPayoutOrder ? "text-amber-400" : "text-green-400"
+                        }`}
+                      >
+                        ${(deliveredModal.amountUsd ?? 0).toFixed(2)}
+                      </span>
+                      <span className="text-yellow-400 font-mono font-semibold">
+                        {(deliveredModal.amountLbp ?? 0).toLocaleString()} LL
+                      </span>
+                    </div>
+                  </div>
 
-            {/* Actual Collected Inputs */}
-            <label className="block text-xs text-gray-400 mb-1.5">
-              {t("actualCollected")}
-            </label>
-            <div className="flex gap-2 mb-4">
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="USD"
-                value={deliveredActualUsd}
-                onChange={(e) => setDeliveredActualUsd(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-lg bg-gray-800 border border-white/10 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-green-500/50 focus:ring-1 focus:ring-green-500/30"
-              />
-              <input
-                type="number"
-                step="1"
-                min="0"
-                placeholder="LBP"
-                value={deliveredActualLbp}
-                onChange={(e) => setDeliveredActualLbp(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-lg bg-gray-800 border border-white/10 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-green-500/50 focus:ring-1 focus:ring-green-500/30"
-              />
-            </div>
+                  {/* Actual Collected / Paid Out Inputs */}
+                  <label className="block text-xs text-gray-400 mb-1.5">
+                    {t(isPayoutOrder ? "actualPaidOut" : "actualCollected")}
+                  </label>
+                  <div className="flex gap-2 mb-4">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={isPayoutOrder ? undefined : "0"}
+                      placeholder="USD"
+                      value={deliveredActualUsd}
+                      onChange={(e) => setDeliveredActualUsd(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-lg bg-gray-800 border border-white/10 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-green-500/50 focus:ring-1 focus:ring-green-500/30"
+                    />
+                    <input
+                      type="number"
+                      step="1"
+                      min={isPayoutOrder ? undefined : "0"}
+                      placeholder="LBP"
+                      value={deliveredActualLbp}
+                      onChange={(e) => setDeliveredActualLbp(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-lg bg-gray-800 border border-white/10 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-green-500/50 focus:ring-1 focus:ring-green-500/30"
+                    />
+                  </div>
+                </>
+              );
+            })()}
 
             {/* Discrepancy Alert + Required Adjustment Reason */}
             {(() => {

@@ -131,8 +131,11 @@ export async function GET(request: Request) {
     ] = await Promise.all([
       prisma.order.count({ where: baseWhere }),
       prisma.order.count({ where: { ...baseWhere, location: "RETURN" } }),
+      // Signed orders (negative amountUsd = money paid out, e.g. a customer
+      // refund) are not sales, so they are excluded to keep the average a
+      // meaningful "typical parcel price".
       prisma.order.aggregate({
-        where: baseWhere,
+        where: { ...baseWhere, amountUsd: { gte: 0 } },
         _avg: { amountUsd: true },
       }),
       prisma.order.findMany({
@@ -171,6 +174,7 @@ export async function GET(request: Request) {
       deliveryHoursCount > 0 ? round(deliveryHoursSum / deliveryHoursCount, 1) : 0;
 
     // ── avgOrderPrice (declared COD; amountUsd is the declared price) ─────
+    // Averages non-negative declared prices only (see the aggregate above).
     const avgOrderPrice = round(priceAgg._avg.amountUsd ?? 0, 2);
 
     // ── returnRate ─────────────────────────────────────────────────────────
