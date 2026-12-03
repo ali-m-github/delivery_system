@@ -768,6 +768,18 @@ export default function MerchantClient({
       "true";
 
     setFormMessage(null);
+
+    // At least one of USD/LBP must be entered (0 is allowed on either).
+    const usdBlank = !formData.price || formData.price.trim() === "";
+    const lbpBlank = !formData.amountLbp || formData.amountLbp.trim() === "";
+    if (usdBlank && lbpBlank) {
+      setFormMessage({
+        type: "error",
+        text: "Please enter a price in USD or LBP (0 is allowed).",
+      });
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -779,7 +791,7 @@ export default function MerchantClient({
           customerPhone: formData.customerPhone,
           customerAddress: formData.customerAddress,
           price: formData.price,
-          amountLbp: formData.amountLbp ?? "0",
+          amountLbp: formData.amountLbp || undefined,
           notes: formData.notes,
           packages: formData.packages,
           hasExchange: formData.hasExchange,
@@ -2485,7 +2497,6 @@ export default function MerchantClient({
                         type="number"
                         step="0.01"
                         min="0"
-                        required
                         value={formData.price}
                         onChange={(e) =>
                           setFormData({ ...formData, price: e.target.value })

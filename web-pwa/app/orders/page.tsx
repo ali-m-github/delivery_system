@@ -1450,6 +1450,14 @@ function OrdersPageInner() {
       resolvedMerchantId = matchedSeller.id;
     }
 
+    // At least one of USD/LBP must be entered (0 is allowed on either).
+    const usdBlank = !formData.price || formData.price.trim() === "";
+    const lbpBlank = !formData.amountLbp || formData.amountLbp.trim() === "";
+    if (usdBlank && lbpBlank) {
+      alert("Please enter a price in USD or LBP (0 is allowed).");
+      return;
+    }
+
     // A negative price is a payout (refund / paid on someone's behalf), so it
     // must carry a reason, exactly like the edit form. Validated here for an
     // instant message; the API enforces it again.
@@ -4234,7 +4242,6 @@ function OrdersPageInner() {
                     <input
                       type="number"
                       step="0.01"
-                      required
                       value={formData.price}
                       onChange={(e) =>
                         setFormData({ ...formData, price: e.target.value })
@@ -6750,7 +6757,6 @@ function OrdersPageInner() {
                       <input
                         type="number"
                         step="0.01"
-                        required
                         value={formData.price}
                         onChange={(e) =>
                           setFormData((prev) => ({

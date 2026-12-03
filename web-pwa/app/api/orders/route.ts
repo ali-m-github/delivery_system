@@ -486,6 +486,22 @@ export async function POST(request: Request) {
         { status: 400 },
       );
 
+    // At least one of USD/LBP must be entered (0 is allowed on either).
+    const usdBlank =
+      finalPrice === undefined ||
+      finalPrice === null ||
+      (typeof finalPrice === "string" && finalPrice.trim() === "");
+    const lbpBlank =
+      body.amountLbp === undefined ||
+      body.amountLbp === null ||
+      (typeof body.amountLbp === "string" && body.amountLbp.trim() === "");
+    if (usdBlank && lbpBlank) {
+      return NextResponse.json(
+        { error: "Please enter a price in USD or LBP (0 is allowed)." },
+        { status: 400 },
+      );
+    }
+
     // Attribute the order to the authenticated creator (server-side).
     const creatorId = auth.user.id;
 

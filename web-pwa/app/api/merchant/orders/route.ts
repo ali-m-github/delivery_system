@@ -67,6 +67,22 @@ export async function POST(request: Request) {
         { status: 400 },
       );
 
+    // At least one of USD/LBP must be entered (0 is allowed on either).
+    const usdBlank =
+      finalPrice === undefined ||
+      finalPrice === null ||
+      (typeof finalPrice === "string" && finalPrice.trim() === "");
+    const lbpBlank =
+      body.amountLbp === undefined ||
+      body.amountLbp === null ||
+      (typeof body.amountLbp === "string" && body.amountLbp.trim() === "");
+    if (usdBlank && lbpBlank) {
+      return NextResponse.json(
+        { error: "Please enter a price in USD or LBP (0 is allowed)." },
+        { status: 400 },
+      );
+    }
+
     // ── Money validation ──────────────────────────────────────────────────
     // Negative order values (money paid out instead of collected) are an
     // office-staff capability only. A merchant must never be able to credit
@@ -75,7 +91,7 @@ export async function POST(request: Request) {
     const money = validateOrderMoney({
       values: {
         amountUsd: finalPrice,
-        amountLbp: body.amountLbp,
+        amountLbp: lbpBlank ? undefined : body.amountLbp,
         extraShipping: body.extraShipping,
       },
       allowSigned: false,
