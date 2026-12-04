@@ -1,6 +1,6 @@
 # Project map — delivery_system / web-pwa
 
-Generated: 2026-12-01T21:56:43.702Z
+Generated: 2026-12-03T12:48:32.180Z
 Source files scanned: 226
 
 ## How to use this file
@@ -110,7 +110,7 @@ app/api/merchant/notification-settings/route.ts  (96 lines) — GET   /api/merch
 app/api/merchant/notifications/route.ts  (146 lines) — GET   /api/merchant/notifications          → unread count + recent notifications
 app/api/merchant/orders/import-sheet/config/route.ts  (72 lines) — ─── PATCH /api/merchant/orders/import-sheet/config ───────────────────────────
 app/api/merchant/orders/import-sheet/route.ts  (304 lines) — ─── POST /api/merchant/orders/import-sheet ───────────────────────────────────
-app/api/merchant/orders/route.ts  (171 lines) — POST /api/merchant/orders — Merchant-scoped order creation
+app/api/merchant/orders/route.ts  (187 lines) — POST /api/merchant/orders — Merchant-scoped order creation
 app/api/merchant/pickup-batches/route.ts  (185 lines) — POST creates a PickupBatch from a set of the merchant's CP-staged orders;
 app/api/merchant/return-batches/route.ts  (144 lines) — GET /api/merchant/return-batches — the authenticated merchant's
 app/api/merchants/link/route.ts  (113 lines) — GET — fetch orphaned MERCHANT users (not linked to any Merchant record)
@@ -120,7 +120,7 @@ app/api/orders/[id]/history/route.ts  (139 lines) — GET /api/orders/:id/histor
 app/api/orders/bulk/lookup/route.ts  (153 lines) — ─── POST /api/orders/bulk/lookup ─────────────────────────────────────────────
 app/api/orders/bulk/route.ts  (384 lines) — ─── PATCH /api/orders/bulk ───────────────────────────────────────────────────
 app/api/orders/correction/route.ts  (121 lines) — API endpoint /api/orders/correction
-app/api/orders/route.ts  (1596 lines) — ─── GET /api/orders ──────────────────────────────────────────────────────────
+app/api/orders/route.ts  (1612 lines) — ─── GET /api/orders ──────────────────────────────────────────────────────────
 app/api/orders/waybill/route.ts  (131 lines) — ─── POST /api/orders/waybill ───────────────────────────────────────────────
 app/api/statements/[id]/pay/route.ts  (203 lines) — POST /api/statements/[id]/pay — Phase 1 (Pay) a statement into a cashbox.
 app/api/statements/route.ts  (340 lines) — NOTE: only IDs are accepted from the client. The client may also send
@@ -140,7 +140,7 @@ app/globals.css  (572 lines) — app/globals.css
 app/layout.tsx  (107 lines) — app/manifest.json is served at /manifest.json; linked explicitly so the
 app/login/page.tsx  (162 lines) — Hard navigation to force root layout remount and auth state re-read
 app/manifest.json  (30 lines) — app/manifest.json
-app/merchant/MerchantClient.tsx  (4028 lines) — ─── Types ────────────────────────────────────────────────────────────────────
+app/merchant/MerchantClient.tsx  (4039 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 app/merchant/page.tsx  (217 lines) — ─── Helpers ─────────────────────────────────────────────────────────────────
 app/merchant/payouts/[batchId]/page.tsx  (94 lines) — ─── Server Component: Merchant-facing Payout Batch Detail ───────────────────
 app/merchants/[id]/MerchantClient.tsx  (987 lines) — Day/month/year, matching the user side (SharedOrderTable, tracking).
@@ -148,7 +148,7 @@ app/merchants/[id]/page.tsx  (48 lines) — Page /merchants/[id]
 app/merchants/[id]/payouts/[batchId]/BatchDetailClient.tsx  (487 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 app/merchants/[id]/payouts/[batchId]/page.tsx  (64 lines) — Page /merchants/[id]/payouts/[batchId]
 app/merchants/page.tsx  (1228 lines) — Add Modal State
-app/orders/page.tsx  (7748 lines) — A negative order amount is a payout (refund / paid on someone's behalf), not a
+app/orders/page.tsx  (7754 lines) — A negative order amount is a payout (refund / paid on someone's behalf), not a
 app/orders/print/page.tsx  (949 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 app/page.tsx  (66 lines) — Page / (landing)
 app/print/layout.tsx  (8 lines) — Root layout
@@ -251,7 +251,7 @@ plans/idm-registration-fix.md  (58 lines) — Feature plan document
 plans/libanex-import-merchant-assignment.md  (72 lines) — Feature plan document
 plans/libanex-sync.md  (114 lines) — Feature plan document
 plans/merchant-zone-rate-rules.md  (199 lines) — Feature plan document
-plans/negative-order-price.md  (414 lines) — Feature plan document
+plans/negative-order-price.md  (422 lines) — Feature plan document
 plans/returns-batch-from-orders-tab.md  (75 lines) — Feature plan document
 plans/unify-scanners.md  (108 lines) — Feature plan document
 postcss.config.mjs  (8 lines) — postcss.config.mjs
@@ -395,7 +395,7 @@ prisma/schema.prisma  (646 lines) — ==========================================
 - **POST /api/merchant/orders/import-sheet** — ─── POST /api/merchant/orders/import-sheet ───────────────────────────────────  
   file: `app/api/merchant/orders/import-sheet/route.ts` (304 lines)
 - **POST /api/merchant/orders** — POST /api/merchant/orders — Merchant-scoped order creation  
-  file: `app/api/merchant/orders/route.ts` (171 lines)
+  file: `app/api/merchant/orders/route.ts` (187 lines)
 - **POST, GET /api/merchant/pickup-batches** — POST creates a PickupBatch from a set of the merchant's CP-staged orders;  
   file: `app/api/merchant/pickup-batches/route.ts` (185 lines)
 - **GET /api/merchant/return-batches** — GET /api/merchant/return-batches — the authenticated merchant's  
@@ -415,7 +415,7 @@ prisma/schema.prisma  (646 lines) — ==========================================
 - **POST /api/orders/correction** — API endpoint /api/orders/correction  
   file: `app/api/orders/correction/route.ts` (121 lines)
 - **GET, POST, PATCH /api/orders** — ─── GET /api/orders ──────────────────────────────────────────────────────────  
-  file: `app/api/orders/route.ts` (1596 lines)
+  file: `app/api/orders/route.ts` (1612 lines)
 - **POST, GET /api/orders/waybill** — ─── POST /api/orders/waybill ───────────────────────────────────────────────  
   file: `app/api/orders/waybill/route.ts` (131 lines)
 - **POST /api/statements/[id]/pay** — POST /api/statements/[id]/pay — Phase 1 (Pay) a statement into a cashbox.  
@@ -3812,7 +3812,7 @@ Each change is surgical, one section at a time; no reformatting of untouched cod
 - Any change to cash-seller flat fees, profit math (`lib/profit.ts`), or driver
   commission precedence (`lib/commission.ts`).
 
-### `plans/negative-order-price.md` (414 lines)
+### `plans/negative-order-price.md` (422 lines)
 
 # Signed (negative) order prices — return-payout and pay-on-behalf orders
 
@@ -4205,28 +4205,36 @@ Either way, this phase no longer blocks the feature.
 
 ---
 
-## Remaining questions before implementation
+## Implementation status — SHIPPED
 
-Resolved by the owner: **driver payout** = signed gross flows into `totalUsd`, commission is
-paid normally at his rate; **seller statement** = the amount is deducted **plus** the zone
-delivery rate. Both already match the existing formulas, so no ledger change is required.
+Approved and implemented. `npx tsc --noEmit` clean, `npm run build` clean, ESLint introduces
+no new errors in the touched files.
 
-1. **Merchant billing / invoice (Phases 3):** these two read `amountUsd` *as the delivery
-   fee*, which contradicts the zone-rate rule used by statements. Should I align them to the
-   zone-rate rules (correct, but shifts numbers for every order), or leave them and just
-   accept they are legacy/unused views? **Needs a decision.**
-2. **Who bears the negative?** For "refund the customer and take the parcel back", is the −24
-   charged to the **merchant** (so it must carry a `merchantId` and appear on their
-   statement), or absorbed by the **company** (no `merchantId`, excluded from statements)?
-   Your statement wording implies the merchant bears it — confirm.
-3. **Do these count as deliveries** for driver parcel counts and zone statistics, or should
-   they settle in cash but be excluded from volume counts?
-4. **Waybill / print:** should a signed order appear on [`app/print/orders`](../app/print/orders/page.tsx)
-   and the manifest sheets, and with what label?
-5. **Dual currency:** must `amountUsd` and `amountLbp` always share the same sign, or is
-   `amountUsd = -24` with `amountLbp = 0` legitimate?
-6. **Existing data:** should the read-only audit scripts (steps 20–21) run before any code
-   change, so we can see what negatives are already in the database?
+| Phase | Outcome |
+| --- | --- |
+| 1 — shared validator | **Done.** New [`lib/order-money.ts`](../lib/order-money.ts): one `validateOrderMoney()` used by every order write path. |
+| 2 — sign-aware gross | **Done.** `grossUsd`/`grossLbp` in [`lib/commission.ts`](../lib/commission.ts:437) now test "was a value recorded" instead of "is it positive". `recalcPayoutTotals` and `computeOrderCommission` needed no change — they already reproduce the owner's numbers exactly. |
+| 3 — dormant billing/invoice | **Comment only.** Confirmed no page fetches either endpoint; the real printable statement uses the zone rate. Both now carry a legacy warning. |
+| 4 — close the holes | **Done.** Staff-only negatives on `POST`/`PATCH /api/orders`; `POST /api/merchant/orders` and the merchant import-sheet reject them with `400` (the sheet path names the offending rows). Bulk upload keeps its existing block. |
+| 5 — surfaces | **Done where needed.** Tracking pages never render an order price, so nothing to change. The driver's delivery modal now says "Amount to pay out" / "المبلغ المستحق دفعه" and allows a negative settlement. `avgOrderPrice` excludes signed orders. |
+| 6 — UI | **Done.** Negative `Amount $` / `Amount LL` accepted for `ORDERS_FINANCIAL`, with a mandatory reason dropdown (`MONEY_REASON_PRESETS`) that is written to the order history. Merchant inputs are `min="0"`. |
+
+Extra guard found while testing: a driver settling a payout order may record a negative
+`collectedUsd`/`collectedLbp` **only** if that currency's declared price is itself negative and
+only up to its magnitude — so a driver can neither mint nor enlarge a credit, and cannot enter
+a negative against a normal positive order.
+
+## Decisions taken (previously open questions)
+
+1. **Merchant billing / invoice** — left as-is and documented as legacy, not realigned.
+2. **Who bears the negative** — the merchant, as their statement wording implies; the order keeps
+   its `merchantId` and flows into the statement unchanged.
+3. **Driver parcel counts** — unchanged: a signed order still counts as a handled parcel, which is
+   also what pays the driver his per-parcel commission.
+4. **Waybill / print** — unchanged for now; no complaint yet, and it is easy to relabel later.
+5. **Dual currency** — `amountUsd` and `amountLbp` must never carry *opposite* signs; one side may
+   stay `0` (e.g. `-24` USD with `0` LBP is valid).
+6. **Existing data** — not audited. The audit scripts remain optional and were not requested.
 
 ### `plans/returns-batch-from-orders-tab.md` (75 lines)
 
