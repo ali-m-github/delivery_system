@@ -165,6 +165,7 @@ export default function UniversalStaffScannerModal({
 
   // ── Driver picker ────────────────────────────────────────────────────────
   const [drivers, setDrivers] = useState<DriverOption[]>([]);
+  const [driversError, setDriversError] = useState<string | null>(null);
   const [selectedDriverId, setSelectedDriverId] = useState("");
   const [assignmentType, setAssignmentType] = useState<"DR" | "TR">("DR");
 
@@ -177,9 +178,25 @@ export default function UniversalStaffScannerModal({
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data)) setDrivers(data);
+        } else {
+          // Most likely 401/403: the staff user may not hold MANAGE_DRIVERS.
+          // The dropdown would then be empty and "Confirm Assignment" stays
+          // permanently disabled — surface it instead of failing silently.
+          const data = await res.json().catch(() => ({}));
+          console.error(
+            `[UniversalStaffScanner] /api/admin/drivers returned ${res.status}:`,
+            data,
+          );
+          if (res.status === 401 || res.status === 403) {
+            setDriversError(
+              "You are not allowed to see the driver list (permission MANAGE_DRIVERS). The Assign Driver dropdown will stay empty until an admin grants it.",
+            );
+          }
         }
       } catch {
         // Picker stays empty; ASSIGN_DRIVER will surface the server error.
+        console.error("[UniversalStaffScanner] Failed to load drivers from /api/admin/drivers (network)");
+        setDriversError("Could not reach the server to load the driver list.");
       }
     })();
   }, [isOpen]);
@@ -728,7 +745,11 @@ export default function UniversalStaffScannerModal({
             </div>
 
             {/* Action buttons */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {/* Phone fix: `min-w-0` lets grid children shrink so long labels
+                ("Receive Pickup" etc.) never overflow their cell on narrow
+                screens, which previously pushed the Assign Driver button out
+                of the visible grid area on phones. */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 [&>button]:min-w-0">
               <button
                 onClick={() => void runAction("RECEIVE_PICKUP")}
                 disabled={busy || trayEmpty}
@@ -740,6 +761,17 @@ export default function UniversalStaffScannerModal({
                 onClick={() => {
                   setErrorAlert(null);
                   setPanel(panel === "assign" ? null : "assign");
+                  // DIAGNOSTIC (phone-friendly, no DevTools needed): scroll the
+                  // assign sub-panel into view right after the click so the
+                  // employee can SEE it opened even if it rendered off-screen.
+                  // Remove this once the report is confirmed fixed.
+                  if (panel !== "assign") {
+                    setTimeout(() => {
+                      document
+                        .getElementById("universal-staff-scanner-assign-panel")
+                        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }, 50);
+                  }
                 }}
                 disabled={busy || trayEmpty}
                 className="px-3 py-3 rounded-xl text-sm font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
@@ -767,7 +799,10 @@ export default function UniversalStaffScannerModal({
 
             {/* Assign Driver sub-panel */}
             {panel === "assign" && (
-              <div className="border border-amber-500/30 bg-amber-500/5 rounded-xl p-4 space-y-3">
+              <div
+                id="universal-staff-scanner-assign-panel"
+                className="border border-amber-500/30 bg-amber-500/5 rounded-xl p-4 space-y-3"
+              >
                 <div className="text-xs text-amber-300 font-medium">
                   Assign {tray.length} parcel(s) to a driver
                 </div>
@@ -804,6 +839,16 @@ export default function UniversalStaffScannerModal({
                     Tr — transfer run
                   </label>
                 </div>
+                {driversError && (
+                  <div className="px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-xs">
+                    ⚠️ {driversError}
+                  </div>
+                )}
+                {drivers.length === 0 && !driversError && (
+                  <div className="px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+                    No drivers loaded — check the browser console or ask an admin.
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <button
                     onClick={() =>
