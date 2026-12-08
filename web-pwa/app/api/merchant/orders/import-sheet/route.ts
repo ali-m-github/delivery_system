@@ -70,14 +70,36 @@ export async function POST(request: Request) {
     const startRow: number =
       typeof body.startRow === "number" ? body.startRow : 1;
 
-    const colMapping: Record<string, number> = body.colMapping || {
-      orderId: 0,
-      customerName: 1,
-      phone: 2,
-      address: 3,
-      amountUsd: 4,
-      packages: 5,
+    const colMapping: Record<string, number | null | undefined> =
+      body.colMapping || {
+        orderId: 0,
+        customerName: 1,
+        phone: 2,
+        address: 3,
+        amountUsd: 4,
+        packages: 5,
+      };
+
+    // Optional columns (orderId, packages, notes, status) may be disabled:
+    // undefined, null, "" or any negative index (e.g. -1) means "do not read
+    // this column". Required columns (customerName, phone, address, amountUsd)
+    // fall back to a sane default when missing.
+    const colIndex = (key: string): number | null => {
+      const v = colMapping[key];
+      const n = typeof v === "number" ? v : parseInt(String(v ?? ""), 10);
+      return Number.isInteger(n) && n >= 0 ? n : null;
     };
+    const reqCol = (key: string, fallback: number): number =>
+      colIndex(key) ?? fallback;
+
+    const orderIdCol = colIndex("orderId");
+    const customerNameCol = reqCol("customerName", 1);
+    const phoneCol = reqCol("phone", 2);
+    const addressCol = reqCol("address", 3);
+    const amountUsdCol = reqCol("amountUsd", 4);
+    const packagesCol = colIndex("packages");
+    const notesCol = colIndex("notes");
+    const statusCol = colIndex("status");
 
     // ── Step 1: Parse Google Sheets URL ──────────────────────────────────
     const spreadsheetIdMatch = url.match(/\/d\/([a-zA-Z0-9-_]+)/);
@@ -123,8 +145,9 @@ export async function POST(request: Request) {
     const slicedRows = parsedRows.slice(startRow);
 
     const dataRows = slicedRows.filter((row) => {
-      const rawTracking = String(row[colMapping.orderId] || "").trim();
-      const rawPhone = String(row[colMapping.phone] || "").trim();
+      const rawTracking =
+        orderIdCol !== null ? String(row[orderIdCol] || "").trim() : "";
+      const rawPhone = String(row[phoneCol] || "").trim();
 
       if (!rawTracking && !rawPhone) return false;
 
@@ -151,15 +174,37 @@ export async function POST(request: Request) {
     const defaultZoneId = await ensureFallbackZone();
 
     // ── Step 4: Map & sanitize rows ─────────────────────────────────────
+    // rowNumber is the 1-based spreadsheet row: PapaParse may drop blank
+    // lines, so derive it from each row's index in parsedRows.
+    const rowNumberFor = (dataRow: (typeof dataRows)[number]): number =>
+      parsedRows.indexOf(dataRow) + 1;
+
     const moneyErrors: { row: number; orderId: string; error: string }[] = [];
     const trackTokens = await generateTrackTokens(dataRows.length);
     const mappedOrders = dataRows.map((row, index) => {
-      const rawOrderId = row[colMapping.orderId]?.trim() || "";
-      const rawCustomerName = row[colMapping.customerName]?.trim() || "";
-      const rawPhone = row[colMapping.phone]?.trim() || "";
-      const rawAddress = row[colMapping.address]?.trim() || "";
-      const rawAmountUsd = row[colMapping.amountUsd]?.trim() || "0";
-      const rawPackages = row[colMapping.packages]?.trim() || "1";
+      // Extract raw values using resolved column indices (optional columns
+      // may be disabled — null means "column not mapped")
+      const rawOrderId =
+        orderIdCol !== null ? row[orderIdCol]?.trim() || "" : "";
+      const rawCustomerName = row[customerNameCol]?.trim() || "";
+      const rawPhone = row[phoneCol]?.trim() || "";
+      const rawAddress = row[addressCol]?.trim() || "";
+      const rawAmountUsd = row[amountUsdCol]?.trim() || "0";
+      const rawPackages =
+        packagesCol !== null ? row[packagesCol]?.trim() || "1" : "1";
+
+      // --- Optional Note column → Order.notes ---
+      const rawNotes =
+        notesCol !== null ? row[notesCol]?.trim() || "" : "";
+      const notes = rawNotes.length > 0 ? rawNotes : null;
+
+      // --- Optional Status column → hasExchange / isFragile flags ---
+      // "بدل" (exchange) and "قابل للكسر" (fragile) are detected anywhere in
+      // the cell text so variants like "يوجد بدل" also match.
+      const statusRaw =
+        statusCol !== null ? String(row[statusCol] ?? "").trim() : "";
+      const hasExchange = statusRaw.includes("بدل");
+      const isFragile = statusRaw.includes("قابل للكسر");
 
       const orderId =
         rawOrderId.length > 0
@@ -196,10 +241,13 @@ export async function POST(request: Request) {
         collectedUsd: 0,
         collectedLbp: 0,
         packages: finalPackages,
+        notes,
+        hasExchange,
+        isFragile,
         zoneId: defaultZoneId,
-        // Merchant-imported orders are staged in the CP warehouse just like
-        // manually entered merchant orders.
+        // Merchant-imported orders are staged in the CP warehouse with unpaid financial status
         location: "CP",
+        financialStatus: "UD",
         creatorId: user.id, // the merchant's own user account
         merchantId: merchant.id, // the merchant's cuid (session-scoped)
         createdAt: customDate,
@@ -230,9 +278,27 @@ export async function POST(request: Request) {
     // Drop in-sheet duplicates and rows whose tracking ID already exists, so
     // the history entries written in Step 6 attach only to orders this import
     // actually created (never to a pre-existing order with the same ID).
+    // Skipped rows are collected for the drill-down summary in Step 7.
+    const skippedOrders: {
+      rowNumber: number;
+      orderId?: string;
+      customerName?: string;
+      customerPhone?: string;
+      reason: string;
+    }[] = [];
+
     const seenOrderIds = new Set<string>();
-    const uniqueOrders = mappedOrders.filter((o) => {
-      if (seenOrderIds.has(o.orderId)) return false;
+    const uniqueOrders = mappedOrders.filter((o, i) => {
+      if (seenOrderIds.has(o.orderId)) {
+        skippedOrders.push({
+          rowNumber: rowNumberFor(dataRows[i]),
+          orderId: o.orderId,
+          customerName: o.customerName,
+          customerPhone: o.customerPhone,
+          reason: "Duplicate tracking ID inside the sheet",
+        });
+        return false;
+      }
       seenOrderIds.add(o.orderId);
       return true;
     });
@@ -242,7 +308,19 @@ export async function POST(request: Request) {
       select: { orderId: true },
     });
     const existingOrderIds = new Set(existingRows.map((r) => r.orderId));
-    const newOrders = uniqueOrders.filter((o) => !existingOrderIds.has(o.orderId));
+    const newOrders = uniqueOrders.filter((o) => {
+      if (existingOrderIds.has(o.orderId)) {
+        skippedOrders.push({
+          rowNumber: rowNumberFor(dataRows[mappedOrders.indexOf(o)]),
+          orderId: o.orderId,
+          customerName: o.customerName,
+          customerPhone: o.customerPhone,
+          reason: "Order with this tracking ID already exists",
+        });
+        return false;
+      }
+      return true;
+    });
 
     const result = await prisma.order.createMany({
       data: newOrders,
@@ -270,12 +348,26 @@ export async function POST(request: Request) {
     }
 
     // ── Step 7: Return summary ──────────────────────────────────────────
+    // Detailed lists power the interactive Import Summary modal.
+    const importedOrders = newOrders.map((o) => ({
+      rowNumber: rowNumberFor(dataRows[mappedOrders.indexOf(o)]),
+      orderId: o.orderId,
+      customerName: o.customerName,
+      customerPhone: o.customerPhone,
+      amountUsd: o.amountUsd,
+      notes: o.notes,
+      hasExchange: o.hasExchange,
+      isFragile: o.isFragile,
+    }));
+
     return NextResponse.json(
       {
         success: true,
         totalRowsParsed: dataRows.length,
         successfullyInserted: result.count,
         skippedDuplicates: dataRows.length - result.count,
+        importedOrders,
+        skippedOrders,
       },
       { status: 200 },
     );

@@ -7,13 +7,17 @@
  * "zones 2–9 → $2.50 from 2026-11-01" and later "zones 2–9 → $3.00 from
  * 2027-01-01" without restating historical orders.
  *
- * Precedence for an order (non-cash sellers only — cash sellers keep their
- * flat defaultSellerRate + defaultProfitRate fee):
+ * Precedence for an order:
  *   1. Matching rules: zoneFrom <= numeric(zoneName) <= zoneTo AND
  *      orderCreatedAt >= rule.effectiveFrom.
  *      Winner: latest effectiveFrom → narrower range → latest createdAt.
  *   2. No matching rule (or non-numeric zone name): the UNIVERSAL zone price
  *      (Zone.basePriceUsd / Zone.basePriceLbp).
+ *
+ * Cash sellers: a matching rule acts as a zone-range OVERRIDE on top of their
+ * default flat rate (defaultSellerRate + defaultProfitRate) — the rule's USD
+ * rate becomes the TOTAL per-order fee; orders with no matching rule keep the
+ * flat default rate (see resolveCashSellerOrderRate below).
  *
  * Keying on order.createdAt means historical orders keep the rate that was in
  * force when they were received.
@@ -126,6 +130,79 @@ export function resolveMerchantShippingRate(
     lbp: Number(winner.rateLbp) || 0,
     matched: "rule",
     rule: winner,
+  };
+}
+
+/** Merchant rate fields needed by the cash-seller resolver. */
+export interface CashSellerRateInput {
+  defaultSellerRate?: number | null;
+  defaultProfitRate?: number | null;
+}
+
+export interface ResolvedCashSellerRate {
+  /** Total per-order fee charged to the cash seller (sellerRate + profitRate). */
+  totalFeeUsd: number;
+  /** Base seller rate portion (totalFeeUsd - profitRateUsd). */
+  sellerRateUsd: number;
+  /** Company profit portion for this order. */
+  profitRateUsd: number;
+  matched: "rule" | "default";
+  /** The winning rule, when matched === "rule". */
+  rule?: MerchantRateRuleLike;
+}
+
+/**
+ * Pure resolver for CASH SELLERS: a matching Zone Rate Rule acts as a
+ * zone-range override on top of the seller's default flat rate
+ * (defaultSellerRate + defaultProfitRate).
+ *
+ *  - Rule matches (zone range + effective date, subzone-aware): the rule's
+ *    USD rate becomes the TOTAL per-order fee; the seller's configured profit
+ *    rate is carved out of it (profit = min(defaultProfit, totalFee), so the
+ *    seller portion can never go negative).
+ *  - No rule matches: the seller keeps their flat default rate
+ *    (defaultSellerRate ?? 4.0 fallback, mirroring the cash payout route).
+ */
+export function resolveCashSellerOrderRate(
+  merchant: CashSellerRateInput,
+  rules: MerchantRateRuleLike[] | null | undefined,
+  zoneName: string | null | undefined,
+  orderCreatedAt: Date | string,
+): ResolvedCashSellerRate {
+  const defaultProfit = Math.max(0, Number(merchant.defaultProfitRate) || 0);
+  // Mirror the existing `defaultSellerRate ?? 4.0` fallback used by the
+  // cash payout route when no seller rate is configured.
+  const defaultSellerBase =
+    merchant.defaultSellerRate == null
+      ? 4.0
+      : Number(merchant.defaultSellerRate) || 0;
+  const defaultTotal = defaultSellerBase + defaultProfit;
+
+  const res = resolveMerchantShippingRate(
+    rules || [],
+    zoneName,
+    null,
+    orderCreatedAt,
+  );
+
+  if (res.matched === "rule") {
+    const totalFeeUsd = Math.max(0, res.usd);
+    const profitRateUsd = Math.min(defaultProfit, totalFeeUsd);
+    const sellerRateUsd = Math.max(0, totalFeeUsd - profitRateUsd);
+    return {
+      totalFeeUsd,
+      sellerRateUsd,
+      profitRateUsd,
+      matched: "rule",
+      rule: res.rule,
+    };
+  }
+
+  return {
+    totalFeeUsd: defaultTotal,
+    sellerRateUsd: Math.max(0, defaultTotal - defaultProfit),
+    profitRateUsd: defaultProfit,
+    matched: "default",
   };
 }
 

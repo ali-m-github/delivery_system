@@ -3,7 +3,10 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { computeOrderProfit, resolveDriverSellerException } from "@/lib/profit";
 import { grossUsd, grossLbp } from "@/lib/commission";
-import { resolveMerchantShippingRate } from "@/lib/merchantRates";
+import {
+  resolveMerchantShippingRate,
+  resolveCashSellerOrderRate,
+} from "@/lib/merchantRates";
 import { withConcurrencyRetries } from "@/lib/concurrency";
 import {
   requireAuthenticatedSession,
@@ -218,20 +221,26 @@ export async function POST(req: Request) {
 
         // Shipping deducted from the seller, per order, from the merchant's
         // own configured rates:
-        //  - Cash sellers: flat fee = defaultSellerRate + defaultProfitRate.
+        //  - Cash sellers: default fee = defaultSellerRate + defaultProfitRate;
+        //    a matching Zone Rate Rule acts as a zone-range override on top of
+        //    that default (the rule's USD rate becomes the TOTAL per-order fee)
+        //    — lib/merchantRates.ts resolveCashSellerOrderRate.
         //  - Otherwise: the merchant's zone-rate RULE matching the order's
         //    zone and creation date (lib/merchantRates.ts); the universal
         //    zone price when no rule matches (mirrors the live UI calculator).
-        const cashFeeUsd = merchant.isCashSeller
-          ? (Number(merchant.defaultSellerRate) || 0) +
-            (Number(merchant.defaultProfitRate) || 0)
-          : 0;
-
         let shippingUsd = 0;
         let shippingLbp = 0;
         for (const o of orders) {
           if (merchant.isCashSeller) {
-            shippingUsd += cashFeeUsd;
+            shippingUsd += resolveCashSellerOrderRate(
+              {
+                defaultSellerRate: merchant.defaultSellerRate,
+                defaultProfitRate: merchant.defaultProfitRate,
+              },
+              merchant.rateRules,
+              o.zone?.name,
+              o.createdAt,
+            ).totalFeeUsd;
             continue;
           }
           const rate = resolveMerchantShippingRate(
@@ -248,9 +257,11 @@ export async function POST(req: Request) {
         const netLbp = totalLbp - shippingLbp;
 
         // A2. Company profit: profitRate per order, EXCEPT orders where the
-        // driver's seller rate exception equals (sellerRate + profitRate) —
-        // those contribute 0 profit (the driver keeps the whole fee).
-        // Profit rules live in lib/profit.ts and are unchanged.
+        // driver's seller rate exception equals the total fee — those
+        // contribute 0 profit (the driver keeps the whole fee). The total fee
+        // is zone-aware for cash sellers: a matching Zone Rate Rule overrides
+        // the default flat rate (resolveCashSellerOrderRate inside
+        // computeOrderProfit via rateRules + orderContext).
         let profitUsd = 0;
         for (const o of orders) {
           const driverException = await resolveDriverSellerException(
@@ -261,8 +272,10 @@ export async function POST(req: Request) {
             {
               defaultSellerRate: merchant.defaultSellerRate ?? 0,
               defaultProfitRate: merchant.defaultProfitRate ?? 0,
+              rateRules: merchant.rateRules,
             },
             driverException,
+            { zoneName: o.zone?.name, orderCreatedAt: o.createdAt },
           );
         }
 

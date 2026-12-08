@@ -40,16 +40,37 @@ export async function PATCH(request: Request) {
     }
 
     // Only persist the fields the merchant is allowed to control.
+    // colMapping now supports optional columns notes/status and disabled
+    // values (null or -1) for orderId/packages/notes/status — keep them as-is.
+    const rawMapping = sheetImportConfig.colMapping;
+    let normalizedMapping: Record<string, number | null> | undefined;
+    if (rawMapping && typeof rawMapping === "object") {
+      normalizedMapping = {};
+      for (const key of [
+        "orderId",
+        "customerName",
+        "phone",
+        "address",
+        "amountUsd",
+        "packages",
+        "notes",
+        "status",
+      ]) {
+        const val = (rawMapping as Record<string, unknown>)[key];
+        if (val === null) {
+          normalizedMapping[key] = null; // disabled optional column
+        } else if (typeof val === "number" && !isNaN(val)) {
+          normalizedMapping[key] = val; // -1 and other negatives = disabled
+        }
+      }
+    }
+
     const safeConfig = {
       startRow:
         typeof sheetImportConfig.startRow === "number"
           ? sheetImportConfig.startRow
           : 1,
-      colMapping:
-        sheetImportConfig.colMapping &&
-        typeof sheetImportConfig.colMapping === "object"
-          ? sheetImportConfig.colMapping
-          : undefined,
+      colMapping: normalizedMapping,
     };
 
     await prisma.merchant.update({

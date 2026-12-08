@@ -3,7 +3,10 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { styleWorksheet, downloadWorkbook } from "@/lib/excel-export";
-import { resolveMerchantShippingRate } from "@/lib/merchantRates";
+import {
+  resolveMerchantShippingRate,
+  resolveCashSellerOrderRate,
+} from "@/lib/merchantRates";
 
 export default function StatementsPage() {
   const searchParams = useSearchParams();
@@ -21,17 +24,26 @@ export default function StatementsPage() {
   const [payAmountLbp, setPayAmountLbp] = useState(0);
   const [paying, setPaying] = useState(false);
 
-  // Shipping charged to the seller for one order. Cash-seller flat fee
-  // (seller rate + profit rate) wins; otherwise the merchant's zone-rate RULE
-  // matching this order's zone + creation date, falling back to the universal
-  // zone price (identical logic to the server: lib/merchantRates.ts).
+  // Shipping charged to the seller for one order. Cash sellers always resolve
+  // through resolveCashSellerOrderRate: the default fee (seller rate + profit
+  // rate, $4.00 fallback) applies unless a matching Zone Rate Rule overrides
+  // it per order (the rule's USD rate becomes the TOTAL fee). Otherwise the
+  // merchant's zone-rate RULE matching this order's zone + creation date wins,
+  // falling back to the universal zone price (identical logic to the server:
+  // lib/merchantRates.ts).
   const effectiveShipRate = (stmt: any, order: any) => {
     const merchant = stmt.merchant || {};
-    if (merchant.isCashSeller && merchant.defaultSellerRate != null) {
+    if (merchant.isCashSeller) {
       return {
-        usd:
-          (Number(merchant.defaultSellerRate) || 0) +
-          (Number(merchant.defaultProfitRate) || 0),
+        usd: resolveCashSellerOrderRate(
+          {
+            defaultSellerRate: merchant.defaultSellerRate,
+            defaultProfitRate: merchant.defaultProfitRate,
+          },
+          merchant.rateRules || [],
+          order.zone?.name,
+          order.createdAt,
+        ).totalFeeUsd,
         lbp: 0, // cash sellers are flat USD
       };
     }

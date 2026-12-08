@@ -11,11 +11,18 @@ interface ColumnMapping {
   address: number;
   amountUsd: number;
   packages: number;
+  notes: number;
+  status: number;
 }
+
+// -1 means the optional column is disabled (empty input maps to -1 too).
+const DISABLED_COL = -1;
+
+type ResultView = "summary" | "imported" | "skipped";
 
 interface MerchantConfig {
   startRow?: number;
-  colMapping?: Partial<ColumnMapping>;
+  colMapping?: Partial<Record<keyof ColumnMapping, number | null>>;
 }
 
 interface Merchant {
@@ -26,10 +33,31 @@ interface Merchant {
   sheetImportConfig?: MerchantConfig | string | null;
 }
 
+interface ImportedOrderRow {
+  rowNumber: number;
+  orderId: string;
+  customerName: string;
+  customerPhone: string;
+  amountUsd: number;
+  notes: string | null;
+  hasExchange: boolean;
+  isFragile: boolean;
+}
+
+interface SkippedOrderRow {
+  rowNumber: number;
+  orderId?: string;
+  customerName?: string;
+  customerPhone?: string;
+  reason: string;
+}
+
 interface ImportResult {
   totalRowsParsed: number;
   successfullyInserted: number;
   skippedDuplicates: number;
+  importedOrders?: ImportedOrderRow[];
+  skippedOrders?: SkippedOrderRow[];
 }
 
 interface GlobalSheetImportModalProps {
@@ -46,17 +74,48 @@ const DEFAULT_COL_MAPPING: ColumnMapping = {
   address: 3,
   amountUsd: 4,
   packages: 5,
+  notes: DISABLED_COL,
+  status: DISABLED_COL,
 };
 
 const DEFAULT_START_ROW = 1;
 
-const COLUMN_FIELDS: { key: keyof ColumnMapping; label: string }[] = [
-  { key: "orderId", label: "Tracking Number" },
+// Optional columns can be disabled (empty or -1); required columns must be >= 0.
+const OPTIONAL_FIELDS: (keyof ColumnMapping)[] = [
+  "orderId",
+  "packages",
+  "notes",
+  "status",
+];
+
+const isOptionalField = (key: keyof ColumnMapping) =>
+  OPTIONAL_FIELDS.includes(key);
+
+const COLUMN_FIELDS: {
+  key: keyof ColumnMapping;
+  label: string;
+  disabledPlaceholder?: string;
+}[] = [
+  {
+    key: "orderId",
+    label: "Tracking Number",
+    disabledPlaceholder: "Disabled (auto)",
+  },
   { key: "customerName", label: "Customer Name" },
   { key: "phone", label: "Phone Number" },
   { key: "address", label: "Delivery Address" },
   { key: "amountUsd", label: "Order Amount ($)" },
-  { key: "packages", label: "Package Count" },
+  {
+    key: "packages",
+    label: "Package Count",
+    disabledPlaceholder: "Disabled (1)",
+  },
+  { key: "notes", label: "Note", disabledPlaceholder: "Disabled" },
+  {
+    key: "status",
+    label: "Status (بدل / قابل للكسر)",
+    disabledPlaceholder: "Disabled",
+  },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -93,8 +152,18 @@ function mergeConfig(config: MerchantConfig | null): {
     ) as (keyof ColumnMapping)[]) {
       const val = config.colMapping[key];
       if (typeof val === "number" && !isNaN(val)) {
+        // Normalize disabled sentinels (-1, null, undefined) to the disabled
+        // value for optional columns.
         mergedMapping[key] = val;
+      } else if (isOptionalField(key)) {
+        mergedMapping[key] = DISABLED_COL;
       }
+    }
+  }
+  // Defensive: optional fields never stay null/undefined in state.
+  for (const key of OPTIONAL_FIELDS) {
+    if (typeof mergedMapping[key] !== "number" || isNaN(mergedMapping[key])) {
+      mergedMapping[key] = DISABLED_COL;
     }
   }
 
@@ -130,6 +199,7 @@ export default function GlobalSheetImportModal({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [resultView, setResultView] = useState<ResultView>("summary");
 
   // ── Derived ──
   const selectedMerchant =
@@ -165,6 +235,7 @@ export default function GlobalSheetImportModal({
     const merged = mergeConfig(cfg);
     setStartRow(merged.startRow);
     setColMapping({ ...merged.colMapping });
+    setResultView("summary");
   }, [selectedMerchant?.sheetImportConfig]);
 
   // ── When merchant changes, load saved config ──
@@ -180,6 +251,7 @@ export default function GlobalSheetImportModal({
     setStartRow(merged.startRow);
     setColMapping({ ...merged.colMapping });
     setSaveTemplate(!cfg); // default to true if no saved config, false if loading one
+    setResultView("summary");
   };
 
   // ── Reset to system defaults ──
@@ -189,14 +261,46 @@ export default function GlobalSheetImportModal({
     setSaveTemplate(true);
     setError(null);
     setResult(null);
+    setResultView("summary");
   };
 
   // ── Column mapping change ──
+  // Optional fields accept an empty input (→ disabled) or -1; required
+  // fields never fall below 0.
   const handleMappingChange = (key: keyof ColumnMapping, value: string) => {
-    setColMapping((prev) => ({
-      ...prev,
-      [key]: parseInt(value, 10) ?? 0,
-    }));
+    setColMapping((prev) => {
+      if (isOptionalField(key)) {
+        const trimmed = value.trim();
+        const parsed = trimmed === "" ? DISABLED_COL : parseInt(trimmed, 10);
+        return {
+          ...prev,
+          [key]: isNaN(parsed) ? DISABLED_COL : parsed,
+        };
+      }
+      const parsed = parseInt(value, 10);
+      return {
+        ...prev,
+        [key]: isNaN(parsed) ? 0 : Math.max(0, parsed),
+      };
+    });
+  };
+
+  // One-click disable toggle for optional columns
+  const handleDisableField = (key: keyof ColumnMapping) => {
+    setColMapping((prev) => ({ ...prev, [key]: DISABLED_COL }));
+  };
+
+  const isFieldDisabled = (key: keyof ColumnMapping) =>
+    isOptionalField(key) && colMapping[key] < 0;
+
+  // Payload mapping: disabled optional columns are sent as null so the
+  // backend skips them; saved templates keep the same shape.
+  const buildPayloadMapping = (): Record<string, number | null> => {
+    const payload: Record<string, number | null> = {};
+    for (const key of Object.keys(colMapping) as (keyof ColumnMapping)[]) {
+      payload[key] = isFieldDisabled(key) ? null : colMapping[key];
+    }
+    return payload;
   };
 
   // ── Submit ──
@@ -216,8 +320,11 @@ export default function GlobalSheetImportModal({
     }
 
     setIsLoading(true);
+    setResultView("summary");
 
     try {
+      const payloadMapping = buildPayloadMapping();
+
       // POST import-sheet — use the numeric merchantId for broad compatibility
       const importRes = await fetch("/api/admin/orders/import-sheet", {
         method: "POST",
@@ -226,7 +333,7 @@ export default function GlobalSheetImportModal({
           url,
           merchantId: selectedMerchant.merchantId,
           startRow: Number(startRow),
-          colMapping,
+          colMapping: payloadMapping,
           receivedDate: receivedDate || undefined,
         }),
       });
@@ -252,7 +359,7 @@ export default function GlobalSheetImportModal({
               body: JSON.stringify({
                 sheetImportConfig: {
                   startRow: Number(startRow),
-                  colMapping,
+                  colMapping: payloadMapping,
                 },
               }),
             },
@@ -265,14 +372,21 @@ export default function GlobalSheetImportModal({
           console.error("Failed to save sheet config template:", err);
         }
       }
-
-      // Only close and refresh after the save completes:
-      onSuccess();
+  
+      // Show the interactive Import Summary; the parent refresh happens when
+      // the user clicks OK / Close.
     } catch (err: any) {
       setError(err.message || "Failed to import orders");
     } finally {
       setIsLoading(false);
     }
+  };
+  
+  // Close from the result views: always notify the parent so the orders list
+  // refreshes, then close the modal.
+  const handleCloseResult = () => {
+    onSuccess();
+    onClose();
   };
 
   // ── Render ──
@@ -285,13 +399,229 @@ export default function GlobalSheetImportModal({
             Import Orders from Google Sheets
           </h2>
           <button
-            onClick={onClose}
+            onClick={result ? handleCloseResult : onClose}
             className="text-gray-400 hover:text-white transition-colors text-2xl leading-none"
           >
             ×
           </button>
         </div>
 
+        {/* ── Interactive Import Summary (replaces the form after import) ── */}
+        {result ? (
+          <div className="p-5 space-y-5">
+            {resultView === "summary" && (
+              <>
+                <p className="text-green-400 font-semibold text-sm">
+                  Import Complete
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setResultView("imported")}
+                    className="bg-green-500/10 border border-green-500/20 hover:border-green-400/60 rounded-lg p-4 text-left cursor-pointer transition-colors"
+                  >
+                    <p className="text-gray-500 text-[10px] uppercase tracking-wider">
+                      Imported Orders
+                    </p>
+                    <p className="text-green-400 font-mono font-bold text-2xl">
+                      {result.importedOrders?.length ??
+                        result.successfullyInserted}
+                    </p>
+                    <p className="text-[10px] text-gray-500 mt-1">
+                      Click to view imported orders →
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResultView("skipped")}
+                    className="bg-yellow-500/10 border border-yellow-500/20 hover:border-yellow-400/60 rounded-lg p-4 text-left cursor-pointer transition-colors"
+                  >
+                    <p className="text-gray-500 text-[10px] uppercase tracking-wider">
+                      Skipped Orders
+                    </p>
+                    <p className="text-yellow-400 font-mono font-bold text-2xl">
+                      {result.skippedOrders?.length ?? result.skippedDuplicates}
+                    </p>
+                    <p className="text-[10px] text-gray-500 mt-1">
+                      Click to view skipped orders →
+                    </p>
+                  </button>
+                </div>
+                <div className="flex justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleCloseResult}
+                    className="bg-cyan-500 hover:bg-cyan-400 text-[#0B0F17] font-bold px-5 py-2 rounded-lg transition-all shadow-[0_0_15px_rgba(6,182,212,0.3)] text-sm"
+                  >
+                    OK
+                  </button>
+                </div>
+              </>
+            )}
+
+            {resultView === "imported" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setResultView("summary")}
+                  className="text-sm text-cyan-400 hover:text-cyan-300 transition-colors"
+                >
+                  ← Back to Summary
+                </button>
+                <div className="max-h-72 overflow-y-auto border border-white/10 rounded-lg">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-white/5 text-gray-400 sticky top-0">
+                      <tr>
+                        <th className="px-2 py-2">Row #</th>
+                        <th className="px-2 py-2">Order ID</th>
+                        <th className="px-2 py-2">Customer</th>
+                        <th className="px-2 py-2">Phone</th>
+                        <th className="px-2 py-2">Amount ($)</th>
+                        <th className="px-2 py-2">Note</th>
+                        <th className="px-2 py-2">Flags</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {(result.importedOrders ?? []).map((o) => (
+                        <tr key={`${o.rowNumber}-${o.orderId}`}>
+                          <td className="px-2 py-1.5 text-gray-400 font-mono">
+                            {o.rowNumber}
+                          </td>
+                          <td className="px-2 py-1.5 text-white font-mono">
+                            {o.orderId}
+                          </td>
+                          <td className="px-2 py-1.5 text-gray-300">
+                            {o.customerName}
+                          </td>
+                          <td className="px-2 py-1.5 text-gray-300 font-mono">
+                            {o.customerPhone}
+                          </td>
+                          <td className="px-2 py-1.5 text-green-400 font-mono">
+                            {o.amountUsd}
+                          </td>
+                          <td className="px-2 py-1.5 text-gray-400">
+                            {o.notes || "—"}
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <div className="flex flex-wrap gap-1">
+                              {o.hasExchange && (
+                                <span className="bg-orange-500/15 text-orange-400 border border-orange-500/30 rounded px-1.5 py-0.5 text-[10px]">
+                                  Exchange
+                                </span>
+                              )}
+                              {o.isFragile && (
+                                <span className="bg-red-500/15 text-red-400 border border-red-500/30 rounded px-1.5 py-0.5 text-[10px]">
+                                  Fragile
+                                </span>
+                              )}
+                              {!o.hasExchange && !o.isFragile && (
+                                <span className="text-gray-600">—</span>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {(result.importedOrders ?? []).length === 0 && (
+                        <tr>
+                          <td
+                            colSpan={7}
+                            className="px-2 py-3 text-center text-gray-500"
+                          >
+                            No orders were imported.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="flex justify-between gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setResultView("summary")}
+                    className="px-4 py-2 text-sm font-medium text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg transition-colors"
+                  >
+                    ← Back to Summary
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCloseResult}
+                    className="bg-cyan-500 hover:bg-cyan-400 text-[#0B0F17] font-bold px-5 py-2 rounded-lg transition-all shadow-[0_0_15px_rgba(6,182,212,0.3)] text-sm"
+                  >
+                    OK / Close
+                  </button>
+                </div>
+              </>
+            )}
+
+            {resultView === "skipped" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setResultView("summary")}
+                  className="text-sm text-cyan-400 hover:text-cyan-300 transition-colors"
+                >
+                  ← Back to Summary
+                </button>
+                <div className="max-h-72 overflow-y-auto border border-white/10 rounded-lg">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-white/5 text-gray-400 sticky top-0">
+                      <tr>
+                        <th className="px-2 py-2">Row #</th>
+                        <th className="px-2 py-2">Order ID</th>
+                        <th className="px-2 py-2">Customer</th>
+                        <th className="px-2 py-2">Skip Reason</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {(result.skippedOrders ?? []).map((o, i) => (
+                        <tr key={`${o.rowNumber}-${i}`}>
+                          <td className="px-2 py-1.5 text-gray-400 font-mono">
+                            {o.rowNumber}
+                          </td>
+                          <td className="px-2 py-1.5 text-white font-mono">
+                            {o.orderId || "—"}
+                          </td>
+                          <td className="px-2 py-1.5 text-gray-300">
+                            {o.customerName || "—"}
+                          </td>
+                          <td className="px-2 py-1.5 text-yellow-400">
+                            {o.reason}
+                          </td>
+                        </tr>
+                      ))}
+                      {(result.skippedOrders ?? []).length === 0 && (
+                        <tr>
+                          <td
+                            colSpan={4}
+                            className="px-2 py-3 text-center text-gray-500"
+                          >
+                            No rows were skipped.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="flex justify-between gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setResultView("summary")}
+                    className="px-4 py-2 text-sm font-medium text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg transition-colors"
+                  >
+                    ← Back to Summary
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCloseResult}
+                    className="bg-cyan-500 hover:bg-cyan-400 text-[#0B0F17] font-bold px-5 py-2 rounded-lg transition-all shadow-[0_0_15px_rgba(6,182,212,0.3)] text-sm"
+                  >
+                    OK / Close
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="p-5 space-y-5">
           {/* ── Seller Selector ── */}
           <div>
@@ -409,20 +739,53 @@ export default function GlobalSheetImportModal({
               Column Mapping (0-indexed)
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {COLUMN_FIELDS.map(({ key, label }) => (
-                <div key={key}>
-                  <label className="block text-[10px] text-gray-500 mb-1 uppercase tracking-wider">
-                    {label}
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={colMapping[key]}
-                    onChange={(e) => handleMappingChange(key, e.target.value)}
-                    className="w-full bg-[#0B0F17] border border-gray-700 rounded-lg p-2 text-white focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/30 outline-none transition-colors text-sm"
-                  />
-                </div>
-              ))}
+              {COLUMN_FIELDS.map(({ key, label, disabledPlaceholder }) => {
+                const optional = isOptionalField(key);
+                const disabled = optional && isFieldDisabled(key);
+                return (
+                  <div key={key}>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[10px] text-gray-500 uppercase tracking-wider">
+                        {label}
+                      </label>
+                      {optional && !disabled && (
+                        <button
+                          type="button"
+                          onClick={() => handleDisableField(key)}
+                          className="text-[10px] text-gray-500 hover:text-red-400 transition-colors"
+                          title="Disable this column"
+                        >
+                          Disable ×
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="number"
+                      min={optional ? undefined : 0}
+                      value={disabled ? "" : colMapping[key]}
+                      onChange={(e) => handleMappingChange(key, e.target.value)}
+                      placeholder={
+                        disabled
+                          ? disabledPlaceholder || "Disabled"
+                          : optional
+                            ? "Optional (empty = disabled)"
+                            : undefined
+                      }
+                      className={`w-full bg-[#0B0F17] border rounded-lg p-2 focus:ring-1 focus:ring-cyan-500/30 outline-none transition-colors text-sm ${
+                        disabled
+                          ? "border-gray-800 text-gray-600"
+                          : "border-gray-700 text-white focus:border-cyan-500"
+                      }`}
+                    />
+                    {disabled && (
+                      <p className="text-[10px] text-gray-600 mt-0.5">
+                        {disabledPlaceholder || "Disabled"} — this column will
+                        not be read.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -430,41 +793,6 @@ export default function GlobalSheetImportModal({
           {error && (
             <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 text-red-400 text-sm">
               {error}
-            </div>
-          )}
-
-          {/* ── Success Metrics ── */}
-          {result && (
-            <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-4 space-y-2">
-              <p className="text-green-400 font-semibold text-sm">
-                Import Complete
-              </p>
-              <div className="grid grid-cols-3 gap-3 text-center">
-                <div>
-                  <p className="text-gray-500 text-[10px] uppercase tracking-wider">
-                    Parsed
-                  </p>
-                  <p className="text-white font-mono font-bold text-lg">
-                    {result.totalRowsParsed}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-gray-500 text-[10px] uppercase tracking-wider">
-                    Inserted
-                  </p>
-                  <p className="text-green-400 font-mono font-bold text-lg">
-                    {result.successfullyInserted}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-gray-500 text-[10px] uppercase tracking-wider">
-                    Skipped
-                  </p>
-                  <p className="text-yellow-400 font-mono font-bold text-lg">
-                    {result.skippedDuplicates}
-                  </p>
-                </div>
-              </div>
             </div>
           )}
 
@@ -510,6 +838,7 @@ export default function GlobalSheetImportModal({
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

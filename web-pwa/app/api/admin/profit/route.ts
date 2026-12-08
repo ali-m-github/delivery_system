@@ -18,9 +18,11 @@ import { computeOrderProfit, buildDriverExceptionMaps } from "@/lib/profit";
 // Profit is realized only on DELIVERED orders with financial status = PS
 // (Paid to Seller). Return orders are excluded. For each order:
 //   profit = merchant.defaultProfitRate
-//   EXCEPT orders where the driver's seller rate exception equals
-//   (defaultSellerRate + defaultProfitRate) => profit = 0 for that order
-//   (the driver keeps the whole fee).
+//   (or, when the seller has Zone Rate Rules and the order's zone matches one,
+//   the seller's profit rate carved out of the rule's total fee —
+//   lib/merchantRates.ts resolveCashSellerOrderRate)
+//   EXCEPT orders where the driver's seller rate exception equals the total
+//   fee => profit = 0 for that order (the driver keeps the whole fee).
 //
 // Query params:
 //   from, to      — date range filter on the order createdAt (YYYY-MM-DD)
@@ -66,6 +68,9 @@ export async function GET(request: Request) {
         createdAt: true,
         merchantId: true,
         driverId: true,
+        // Zone name is needed for zone-aware cash-seller rate resolution
+        // (lib/merchantRates.ts) when the seller has Zone Rate Rules.
+        zone: { select: { name: true } },
         merchant: {
           select: {
             id: true,
@@ -73,6 +78,9 @@ export async function GET(request: Request) {
             merchantId: true,
             defaultSellerRate: true,
             defaultProfitRate: true,
+            // Zone Rate Rules act as zone-range overrides on the cash seller's
+            // default flat rate (lib/merchantRates.ts resolveCashSellerOrderRate).
+            rateRules: true,
           },
         },
         driver: {
@@ -125,7 +133,10 @@ export async function GET(request: Request) {
       const exception =
         byUserId.get(`${o.driver?.userId}:${mid}`) ??
         byProfileId.get(`${o.driverId}:${mid}`);
-      const profit = computeOrderProfit(o.merchant, exception);
+      const profit = computeOrderProfit(o.merchant, exception, {
+        zoneName: o.zone?.name,
+        orderCreatedAt: o.createdAt,
+      });
 
       let row = sellerMap.get(mid);
       if (!row) {

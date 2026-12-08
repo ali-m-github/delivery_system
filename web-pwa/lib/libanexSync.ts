@@ -29,6 +29,7 @@
  * later reassigns the order to another driver, the sync never touches the
  * driver field again (but still updates status/amounts).
  */
+import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 
 const API_URL =
@@ -569,34 +570,132 @@ export interface PwaOrderPreview {
   location: string;
   financialStatus: string;
   zoneName: string;
+  merchantId: string | null;
+  merchantName: string | null;
   createdAt: string;
 }
 
+/** Filters accepted by listExportableOrders (all optional). */
+export interface ExportableOrdersFilter {
+  search?: string;
+  merchantId?: string;
+  /** Calendar date "YYYY-MM-DD" interpreted in Asia/Beirut. */
+  date?: string;
+}
+
 /**
- * PWA orders that have never been exported to Libanex (no LibanexLink),
- * newest first, for the export picker.
+ * Compute the exact UTC instants covering one calendar date in Asia/Beirut.
+ * Beirut is UTC+3 year-round (no DST), so the offset is always +3h, but it is
+ * derived via Intl.DateTimeFormat so it stays correct if that ever changes.
+ * Returns null when the date string is not a valid YYYY-MM-DD calendar date.
+ */
+function beirutDayWindowUtc(
+  dateStr: string,
+): { startUtc: Date; endUtc: Date } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Beirut",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const startUtc = new Date(`${dateStr}T00:00:00+03:00`);
+  const endUtc = new Date(`${dateStr}T23:59:59.999+03:00`);
+  if (Number.isNaN(startUtc.getTime()) || Number.isNaN(endUtc.getTime())) return null;
+
+  // Guard against invalid calendar dates (e.g. 2026-02-31): verify the
+  // formatter actually renders the requested Y/M/D in Beirut time.
+  const parts = fmt.formatToParts(startUtc);
+  const got = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value;
+  if (
+    got("year") !== String(year) ||
+    got("month") !== String(month).padStart(2, "0") ||
+    got("day") !== String(day).padStart(2, "0")
+  ) {
+    return null;
+  }
+  return { startUtc, endUtc };
+}
+
+/** Digits-only form of a phone token, for matching stored numbers without
+ *  spaces/dashes. Empty when the token has no digits. */
+function phoneDigits(token: string): string {
+  return token.replace(/\D/g, "");
+}
+
+/**
+ * PWA orders that have never been exported to Libanex (no LibanexLink) and
+ * were not archived, newest first, for the export picker. ALL matching rows
+ * are returned (no row cap — pagination happens in the UI).
+ *
+ * Filters:
+ *  - search: comma/newline separated tokens; an order matches when ANY token
+ *    matches its order id, customer name, or customer phone (the latter also
+ *    matched against the digit-normalised phone when the token has digits).
+ *  - merchantId: restrict to one Jett seller (Merchant.id).
+ *  - date: one calendar day in Asia/Beirut, matched against createdAt.
  */
 export async function listExportableOrders(
-  search: string,
-  limit = 100,
+  options: ExportableOrdersFilter = {},
 ): Promise<PwaOrderPreview[]> {
-  const q = search.trim();
+  const { search = "", merchantId = "", date = "" } = options;
+
+  // Split the free-text search into non-empty tokens on commas and newlines.
+  const tokens = search
+    .split(/[,]/)
+    .flatMap((part) => part.split("\n"))
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  const whereAnd: Prisma.OrderWhereInput[] = [];
+
+  if (tokens.length > 0) {
+    const searchOr: Prisma.OrderWhereInput[] = [];
+    for (const token of tokens) {
+      searchOr.push({ orderId: { contains: token, mode: "insensitive" } });
+      searchOr.push({ customerName: { contains: token, mode: "insensitive" } });
+      searchOr.push({ customerPhone: { contains: token } });
+      const digits = phoneDigits(token);
+      if (digits) {
+        searchOr.push({
+          customerPhone: { contains: digits },
+        });
+      }
+    }
+    whereAnd.push({ OR: searchOr });
+  }
+
+  if (merchantId.trim()) {
+    whereAnd.push({ merchantId: merchantId.trim() });
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+    const window = beirutDayWindowUtc(date.trim());
+    if (window) {
+      whereAnd.push({
+        createdAt: { gte: window.startUtc, lte: window.endUtc },
+      });
+    }
+  }
+
   const orders = await prisma.order.findMany({
     where: {
       libanexLink: null,
-      ...(q
-        ? {
-            OR: [
-              { orderId: { contains: q, mode: "insensitive" } },
-              { customerName: { contains: q, mode: "insensitive" } },
-              { customerPhone: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
+      isArchived: false,
+      ...(whereAnd.length > 0 ? { AND: whereAnd } : {}),
     },
-    include: { zone: { select: { name: true } } },
+    include: {
+      zone: { select: { name: true } },
+      merchant: { select: { merchantName: true } },
+    },
     orderBy: { createdAt: "desc" },
-    take: Math.min(Math.max(limit, 1), 200),
   });
   return orders.map((o) => ({
     id: o.id,
@@ -608,6 +707,8 @@ export async function listExportableOrders(
     location: o.location,
     financialStatus: o.financialStatus,
     zoneName: o.zone?.name ?? "",
+    merchantId: o.merchantId ?? null,
+    merchantName: o.merchant?.merchantName ?? null,
     createdAt: o.createdAt.toISOString(),
   }));
 }

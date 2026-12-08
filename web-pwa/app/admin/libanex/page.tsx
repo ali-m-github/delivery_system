@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import PermissionGuard from "@/components/PermissionGuard";
 
 interface SellerRow {
@@ -57,6 +57,8 @@ interface PwaOrderRow {
   location: string;
   financialStatus: string;
   zoneName: string;
+  merchantId: string | null;
+  merchantName: string | null;
   createdAt: string;
 }
 
@@ -106,6 +108,9 @@ export default function LibanexAdminPage() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [importingSelected, setImportingSelected] = useState(false);
+  // Client-side date filter on the picker: orders whose Libanex date_rcvd is
+  // NOT that calendar day are hidden ("YYYY-MM-DD" or "" = no filter).
+  const [previewDate, setPreviewDate] = useState("");
 
   // Which of our merchants newly imported orders are assigned to ("" = none)
   const [merchantOptions, setMerchantOptions] = useState<MerchantOption[]>([]);
@@ -126,6 +131,67 @@ export default function LibanexAdminPage() {
   const [exportFinStatus, setExportFinStatus] = useState("UD");
   const [exporting, setExporting] = useState(false);
   const [exportResult, setExportResult] = useState<ExportSummary | null>(null);
+
+  // Export list filters + client-side pagination (API returns ALL matches)
+  const [exportMerchantId, setExportMerchantId] = useState("");
+  const [exportDate, setExportDate] = useState("");
+  const [exportPage, setExportPage] = useState(1);
+  const [exportPageSize, setExportPageSize] = useState(50);
+  // True once the export list has been fetched at least once — background
+  // re-fetches only kick in after the first load (or once filters are set).
+  const [exportLoadedOnce, setExportLoadedOnce] = useState(false);
+  // Cancels the in-flight export-list fetch so rapid filter changes don't
+  // let a stale response overwrite a newer one.
+  const exportAbortRef = useRef<AbortController | null>(null);
+
+  // Instant client-side filtering of the already-loaded rows: every keystroke
+  // or dropdown change narrows the visible list immediately, while a
+  // debounced background re-fetch keeps the underlying data in sync.
+  const filteredExportOrders = useMemo(() => {
+    let rows = exportRows;
+    if (exportMerchantId) {
+      rows = rows.filter((row) => row.merchantId === exportMerchantId);
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(exportDate)) {
+      const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Beirut" });
+      rows = rows.filter(
+        (row) => fmt.format(new Date(row.createdAt)) === exportDate,
+      );
+    }
+    const tokens = exportQuery
+      .split(",")
+      .flatMap((part) => part.split("\n"))
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean);
+    if (tokens.length > 0) {
+      rows = rows.filter((row) => {
+        const id = row.orderId.toLowerCase();
+        const name = (row.customerName || "").toLowerCase();
+        const phone = row.customerPhone || "";
+        const phoneDigits = phone.replace(/\D/g, "");
+        return tokens.some((token) => {
+          if (id.includes(token) || name.includes(token) || phone.includes(token))
+            return true;
+          const digits = token.replace(/\D/g, "");
+          return digits.length > 0 && phoneDigits.includes(digits);
+        });
+      });
+    }
+    return rows;
+  }, [exportRows, exportMerchantId, exportDate, exportQuery]);
+
+  // Derived pagination values over the client-side filtered export list.
+  const exportTotalPages = Math.max(
+    1,
+    Math.ceil(filteredExportOrders.length / exportPageSize),
+  );
+  // Clamp so the view stays valid when a re-fetch shrinks the list.
+  const exportCurrentPage = Math.min(Math.max(exportPage, 1), exportTotalPages);
+  const exportStartIndex = (exportCurrentPage - 1) * exportPageSize;
+  const paginatedExportOrders = filteredExportOrders.slice(
+    exportStartIndex,
+    exportStartIndex + exportPageSize,
+  );
 
   const searchSellers = async () => {
     setSearching(true);
@@ -154,6 +220,7 @@ export default function LibanexAdminPage() {
     setPreviewError(null);
     setImportResult(null);
     setSelected(new Set());
+    setPreviewDate("");
     setPreviewLoading(true);
     try {
       const res = await fetch(
@@ -190,6 +257,81 @@ export default function LibanexAdminPage() {
     }
   };
 
+  // The export "Jett seller" filter needs the merchant list too — load it on
+  // mount instead of waiting for the import picker to open.
+  useEffect(() => {
+    loadMerchantOptions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Changing the page size always goes back to page 1.
+  useEffect(() => {
+    setExportPage(1);
+  }, [exportPageSize]);
+
+  // Any filter change (seller, date, search text) goes back to page 1.
+  useEffect(() => {
+    setExportPage(1);
+  }, [exportMerchantId, exportDate, exportQuery]);
+
+  // Seller / date changes refresh the server list right away (the memoized
+  // client-side filter already narrows the shown rows instantly).
+  useEffect(() => {
+    if (exportLoadedOnce || exportMerchantId || exportDate) {
+      searchExportableOrders({
+        merchantId: exportMerchantId,
+        date: exportDate,
+        search: exportQuery,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exportMerchantId, exportDate]);
+
+  // Search text changes refresh the server list with a 350ms debounce so we
+  // don't hammer the API on every keystroke.
+  useEffect(() => {
+    if (exportLoadedOnce || exportQuery.trim().length > 0) {
+      const t = setTimeout(() => {
+        searchExportableOrders({
+          merchantId: exportMerchantId,
+          date: exportDate,
+          search: exportQuery,
+        });
+      }, 350);
+      return () => clearTimeout(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exportQuery]);
+
+  // Rows currently visible in the picker after the date filter. When the
+  // filter is empty this is simply every loaded row.
+  const filteredPreviewRows = useMemo(() => {
+    if (!previewDate) return previewRows;
+    // Libanex date_rcvd is "YYYY-MM-DD HH:MM:SS" (server local time), so only
+    // the leading date part matters for the filter.
+    return previewRows.filter((r) =>
+      (r.date_rcvd ?? "").trim().startsWith(previewDate),
+    );
+  }, [previewRows, previewDate]);
+
+  // Keep the selection honest: when the date filter hides a previously
+  // selected row, drop it so "Import selected" can never import a row the
+  // admin cannot see.
+  const handlePreviewDateChange = (date: string) => {
+    setPreviewDate(date);
+    if (date) {
+      setSelected((prev) => {
+        if (prev.size === 0) return prev;
+        const next = new Set<string>();
+        for (const id of prev) {
+          const row = previewRows.find((r) => r.order_id === id);
+          if (row && (row.date_rcvd ?? "").trim().startsWith(date)) next.add(id);
+        }
+        return next.size === prev.size ? prev : next;
+      });
+    }
+  };
+
   const toggleRow = (orderId: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -200,8 +342,8 @@ export default function LibanexAdminPage() {
   };
 
   const toggleAll = () => {
-    const selectable = previewRows.filter((r) => !r.alreadyLinked);
-    if (selected.size === selectable.length) {
+    const selectable = filteredPreviewRows.filter((r) => !r.alreadyLinked);
+    if (selectable.every((r) => selected.has(r.order_id))) {
       setSelected(new Set());
     } else {
       setSelected(new Set(selectable.map((r) => r.order_id)));
@@ -253,26 +395,55 @@ export default function LibanexAdminPage() {
     }
   };
 
-  const searchExportableOrders = async () => {
+  const searchExportableOrders = async (overrides?: {
+    search?: string;
+    merchantId?: string;
+    date?: string;
+  }) => {
+    // Explicit overrides avoid stale React-state closures when this runs from
+    // the debounced/immediate effects below.
+    const search = overrides?.search ?? exportQuery;
+    const merchantId = overrides?.merchantId ?? exportMerchantId;
+    const date = overrides?.date ?? exportDate;
+    // Cancel any in-flight request so a stale response can't overwrite the
+    // results of a newer filter change.
+    exportAbortRef.current?.abort();
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
     setExportLoading(true);
     setExportError(null);
     try {
+      const params = new URLSearchParams();
+      if (search.trim()) params.set("search", search.trim());
+      if (merchantId) params.set("merchantId", merchantId);
+      if (date) params.set("date", date);
       const res = await fetch(
-        `/api/admin/libanex/pwa-orders?q=${encodeURIComponent(exportQuery)}`,
+        `/api/admin/libanex/pwa-orders?${params.toString()}`,
+        { signal: controller.signal },
       );
+      if (controller.signal.aborted) return;
       const data = await res.json();
       if (!res.ok) {
         setExportError(data.error || "Order lookup failed.");
         setExportRows([]);
+        setExportSelected(new Set());
       } else {
         const rows: PwaOrderRow[] = data.orders ?? [];
         setExportRows(rows);
-        setExportSelected(new Set(rows.map((r) => r.id)));
+        // Nothing is selected automatically — use the header checkbox for the
+        // current page, or "Select all N orders" for every match.
+        setExportSelected(new Set());
+        setExportLoadedOnce(true);
+        setExportPage(1);
       }
     } catch (error) {
+      if ((error as { name?: string })?.name === "AbortError") return;
       setExportError(String(error));
     } finally {
-      setExportLoading(false);
+      if (exportAbortRef.current === controller) {
+        setExportLoading(false);
+        exportAbortRef.current = null;
+      }
     }
   };
 
@@ -285,12 +456,23 @@ export default function LibanexAdminPage() {
     });
   };
 
-  const toggleAllExport = () => {
-    if (exportSelected.size === exportRows.length) {
-      setExportSelected(new Set());
-    } else {
-      setExportSelected(new Set(exportRows.map((r) => r.id)));
-    }
+  // Header checkbox: toggle selection for the orders on the CURRENT page.
+  const toggleExportPage = () => {
+    const pageIds = paginatedExportOrders.map((r) => r.id);
+    setExportSelected((prev) => {
+      const next = new Set(prev);
+      const allSelected = pageIds.every((id) => next.has(id));
+      for (const id of pageIds) {
+        if (allSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  };
+
+  // One click selects every matching order across all pages.
+  const selectAllExportOrders = () => {
+    setExportSelected(new Set(filteredExportOrders.map((r) => r.id)));
   };
 
   const exportSelectedOrders = async () => {
@@ -455,42 +637,63 @@ export default function LibanexAdminPage() {
 
             {!previewLoading && !previewError && (
               <>
-                <div className="flex items-center gap-3 mb-3">
-                  <button
-                    onClick={toggleAll}
-                    className="bg-slate-700 hover:bg-slate-600 rounded-lg px-3 py-1.5 text-sm"
-                  >
-                    Select / deselect all
-                  </button>
-                  <span className="text-sm text-gray-400">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      onClick={toggleAll}
+                      className="whitespace-nowrap bg-slate-700 hover:bg-slate-600 rounded-lg px-3 py-1.5 text-sm"
+                    >
+                      Select / deselect all
+                    </button>
+                    <label className="flex items-center gap-2 text-sm text-gray-400 whitespace-nowrap">
+                      Received date:
+                      <input
+                        type="date"
+                        value={previewDate}
+                        onChange={(e) => handlePreviewDateChange(e.target.value)}
+                        className="bg-slate-700 border border-gray-600 rounded-lg px-2 py-1.5 text-sm"
+                      />
+                      {previewDate && (
+                        <button
+                          onClick={() => handlePreviewDateChange("")}
+                          className="text-gray-400 hover:text-white text-xs underline"
+                        >
+                          clear
+                        </button>
+                      )}
+                    </label>
+                  </div>
+                  <span className="text-sm text-gray-400 whitespace-nowrap">
                     {selected.size} of{" "}
-                    {previewRows.filter((r) => !r.alreadyLinked).length}{" "}
+                    {filteredPreviewRows.filter((r) => !r.alreadyLinked).length}{" "}
                     importable order(s) selected
                   </span>
-                  <label className="flex items-center gap-2 text-sm text-gray-400">
-                    Assign to seller:
-                    <select
-                      value={importMerchantId}
-                      onChange={(e) => setImportMerchantId(e.target.value)}
-                      className="bg-slate-700 border border-gray-600 rounded-lg px-2 py-1.5 text-sm max-w-[260px]"
+                  <div className="flex items-center gap-3 ml-auto">
+                    <label className="flex items-center gap-2 text-sm text-gray-400 whitespace-nowrap">
+                      Assign to seller:
+                      <select
+                        value={importMerchantId}
+                        onChange={(e) => setImportMerchantId(e.target.value)}
+                        className="bg-slate-700 border border-gray-600 rounded-lg px-2 py-1.5 text-sm max-w-[220px]"
+                      >
+                        <option value="">— No seller —</option>
+                        {merchantOptions.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            #{m.numericId} — {m.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      onClick={importSelected}
+                      disabled={importingSelected || selected.size === 0}
+                      className="whitespace-nowrap bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 rounded-lg px-4 py-1.5"
                     >
-                      <option value="">— No seller —</option>
-                      {merchantOptions.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          #{m.numericId} — {m.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button
-                    onClick={importSelected}
-                    disabled={importingSelected || selected.size === 0}
-                    className="ml-auto bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 rounded-lg px-4 py-1.5"
-                  >
-                    {importingSelected
-                      ? "Importing…"
-                      : `Import selected (${selected.size})`}
-                  </button>
+                      {importingSelected
+                        ? "Importing…"
+                        : `Import selected (${selected.size})`}
+                    </button>
+                  </div>
                 </div>
 
                 {previewRows.length === 0 && (
@@ -498,7 +701,19 @@ export default function LibanexAdminPage() {
                     This seller has no orders on Libanex.
                   </p>
                 )}
-                {previewRows.length > 0 && (
+                {previewRows.length > 0 && filteredPreviewRows.length === 0 && (
+                  <p className="text-gray-500 text-sm">
+                    No orders received on {previewDate}.{" "}
+                    <button
+                      onClick={() => handlePreviewDateChange("")}
+                      className="text-indigo-400 hover:text-indigo-300 underline"
+                    >
+                      Clear the date filter
+                    </button>{" "}
+                    to see all {previewRows.length} order(s).
+                  </p>
+                )}
+                {filteredPreviewRows.length > 0 && (
                   <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
                     <table className="w-full text-sm">
                       <thead className="sticky top-0 bg-slate-800">
@@ -514,7 +729,7 @@ export default function LibanexAdminPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {previewRows.map((r) => (
+                        {filteredPreviewRows.map((r) => (
                           <tr
                             key={r.order_id}
                             className="border-b border-gray-700/60"
@@ -633,16 +848,50 @@ export default function LibanexAdminPage() {
             </select>
           </div>
 
+          <div className="flex flex-wrap gap-2 mb-2">
+            <select
+              value={exportMerchantId}
+              onChange={(e) => setExportMerchantId(e.target.value)}
+              className="bg-slate-800 border border-gray-700 rounded-lg px-3 py-2 text-gray-100"
+              title="Filter by Jett seller (merchant)"
+            >
+              <option value="">All sellers</option>
+              {merchantOptions.map((m) => (
+                <option key={m.id} value={m.id}>
+                  #{m.numericId} — {m.name}
+                </option>
+              ))}
+            </select>
+            <div className="flex items-center gap-1">
+              <input
+                type="date"
+                value={exportDate}
+                onChange={(e) => setExportDate(e.target.value)}
+                className="bg-slate-800 border border-gray-700 rounded-lg px-3 py-2 text-gray-100"
+                title="Filter by date entered (Beirut time)"
+              />
+              {exportDate && (
+                <button
+                  onClick={() => setExportDate("")}
+                  className="text-gray-400 hover:text-white px-1"
+                  title="Clear date filter"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="flex gap-2 mb-4">
             <input
               value={exportQuery}
               onChange={(e) => setExportQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && searchExportableOrders()}
-              placeholder="Search orders by order id, customer or phone…"
+              placeholder="Search order IDs (comma-separated), customer, or phone..."
               className="flex-1 bg-slate-800 border border-gray-700 rounded-lg px-3 py-2 text-gray-100"
             />
             <button
-              onClick={searchExportableOrders}
+              onClick={() => searchExportableOrders()}
               disabled={exportLoading}
               className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 rounded-lg px-4 py-2"
             >
@@ -653,15 +902,23 @@ export default function LibanexAdminPage() {
 
           {exportRows.length > 0 && (
             <>
-              <div className="flex items-center gap-3 mb-3">
+              <div className="flex flex-wrap items-center gap-3 mb-3">
                 <button
-                  onClick={toggleAllExport}
+                  onClick={toggleExportPage}
                   className="bg-slate-700 hover:bg-slate-600 rounded-lg px-3 py-1.5 text-sm"
                 >
-                  Select / deselect all
+                  Select / deselect page
                 </button>
+                {filteredExportOrders.length > paginatedExportOrders.length && (
+                  <button
+                    onClick={selectAllExportOrders}
+                    className="bg-slate-700 hover:bg-slate-600 rounded-lg px-3 py-1.5 text-sm"
+                  >
+                    Select all {filteredExportOrders.length} orders
+                  </button>
+                )}
                 <span className="text-sm text-gray-400">
-                  {exportSelected.size} of {exportRows.length} order(s) selected
+                  {exportSelected.size} of {filteredExportOrders.length} order(s) selected
                 </span>
                 <button
                   onClick={exportSelectedOrders}
@@ -676,9 +933,22 @@ export default function LibanexAdminPage() {
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-slate-900">
                     <tr className="text-left text-gray-400 border-b border-gray-700">
-                      <th className="py-2 pr-3"></th>
+                      <th className="py-2 pr-3">
+                        <input
+                          type="checkbox"
+                          title="Select / deselect this page"
+                          checked={
+                            paginatedExportOrders.length > 0 &&
+                            paginatedExportOrders.every((r) =>
+                              exportSelected.has(r.id),
+                            )
+                          }
+                          onChange={toggleExportPage}
+                        />
+                      </th>
                       <th className="py-2 pr-4">Order</th>
-                      <th className="py-2 pr-4">Created</th>
+                      <th className="py-2 pr-4">Seller</th>
+                      <th className="py-2 pr-4">Date Entered</th>
                       <th className="py-2 pr-4">Customer</th>
                       <th className="py-2 pr-4">Phone</th>
                       <th className="py-2 pr-4">USD</th>
@@ -687,7 +957,7 @@ export default function LibanexAdminPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {exportRows.map((r) => (
+                    {paginatedExportOrders.map((r) => (
                       <tr key={r.id} className="border-b border-gray-700/60">
                         <td className="py-1.5 pr-3">
                           <input
@@ -697,6 +967,7 @@ export default function LibanexAdminPage() {
                           />
                         </td>
                         <td className="py-1.5 pr-4 font-mono">{r.orderId}</td>
+                        <td className="py-1.5 pr-4">{r.merchantName || "—"}</td>
                         <td className="py-1.5 pr-4 whitespace-nowrap text-gray-400">
                           {new Date(r.createdAt).toLocaleDateString()}
                         </td>
@@ -711,6 +982,47 @@ export default function LibanexAdminPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 mt-3 text-sm">
+                <span className="text-gray-400">
+                  Showing {exportStartIndex + 1}–
+                  {exportStartIndex + paginatedExportOrders.length} of{" "}
+                  {filteredExportOrders.length} orders
+                </span>
+                <label className="flex items-center gap-2 text-gray-400">
+                  Page size
+                  <select
+                    value={exportPageSize}
+                    onChange={(e) => setExportPageSize(Number(e.target.value))}
+                    className="bg-slate-800 border border-gray-700 rounded-lg px-2 py-1"
+                  >
+                    {[50, 100, 150, 200, 500].map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    onClick={() => setExportPage(exportCurrentPage - 1)}
+                    disabled={exportCurrentPage <= 1}
+                    className="bg-slate-700 hover:bg-slate-600 disabled:opacity-50 rounded-lg px-3 py-1"
+                  >
+                    Prev
+                  </button>
+                  <span className="text-gray-400">
+                    Page {exportCurrentPage} of {exportTotalPages}
+                  </span>
+                  <button
+                    onClick={() => setExportPage(exportCurrentPage + 1)}
+                    disabled={exportCurrentPage >= exportTotalPages}
+                    className="bg-slate-700 hover:bg-slate-600 disabled:opacity-50 rounded-lg px-3 py-1"
+                  >
+                    Next
+                  </button>
+                </div>
               </div>
             </>
           )}

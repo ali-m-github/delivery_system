@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { computeOrderProfit, resolveDriverSellerException } from "@/lib/profit";
+import { resolveCashSellerOrderRate } from "@/lib/merchantRates";
 import { orderIdForFinancialStatus } from "@/lib/order-id";
 import { requireServerPermission } from "@/lib/server-permissions";
 import {
@@ -30,14 +31,31 @@ export async function GET(
     const from = searchParams.get("from") || null;
     const to = searchParams.get("to") || null;
 
-    // Fetch merchant defaults for rate resolution
+    // Fetch merchant defaults + Zone Rate Rules for rate resolution
     const merchant = await prisma.merchant.findUnique({
       where: { id: merchantId },
-      select: { defaultSellerRate: true, defaultProfitRate: true },
+      select: {
+        defaultSellerRate: true,
+        defaultProfitRate: true,
+        rateRules: true,
+      },
     });
-    // Effective per-order fee = seller rate + profit rate
+    // Default effective per-order fee = seller rate + profit rate. Orders whose
+    // zone matches a Zone Rate Rule are priced per-order through
+    // resolveCashSellerOrderRate (rule rate overrides the default flat fee).
     const defaultFee =
       (merchant?.defaultSellerRate ?? 4.0) + (merchant?.defaultProfitRate ?? 0);
+    const resolveOrderFee = (
+      order: { zone?: { name?: string | null } | null; createdAt: Date },
+    ) =>
+      merchant
+        ? resolveCashSellerOrderRate(
+            merchant,
+            merchant.rateRules,
+            order.zone?.name,
+            order.createdAt,
+          ).totalFeeUsd
+        : defaultFee;
 
     // Build date filter for createdAt
     const dateFilter: { gte?: Date; lte?: Date } = {};
@@ -69,6 +87,7 @@ export async function GET(
         amountUsd: true,
         collectedUsd: true,
         zoneId: true,
+        zone: { select: { name: true } },
         driverId: true,
         createdAt: true,
       },
@@ -77,7 +96,8 @@ export async function GET(
 
     const unpaidOrdersWithRate = unpaidOrders.map((order) => ({
       ...order,
-      sellerRate: defaultFee,
+      sellerRate: resolveOrderFee(order),
+      zoneName: order.zone?.name ?? null,
     }));
 
     // 2. Pending Unresolved Returns/Exchanges that were NOT handed over through
@@ -96,6 +116,7 @@ export async function GET(
         id: true,
         orderId: true,
         amountUsd: true,
+        zone: { select: { name: true } },
         driverId: true,
         financialStatus: true,
         createdAt: true,
@@ -111,7 +132,8 @@ export async function GET(
     const pendingReturnsWithRate = pendingReturns.map((order) => ({
       ...order,
       amountUsd: order.orderId.endsWith("-Exchange") ? null : order.amountUsd,
-      sellerRate: defaultFee,
+      sellerRate: resolveOrderFee(order),
+      zoneName: order.zone?.name ?? null,
     }));
 
     // 2b. Pending Return Batches (Universal Staff Scanner → Return to Seller).
@@ -133,6 +155,7 @@ export async function GET(
             id: true,
             orderId: true,
             amountUsd: true,
+            zone: { select: { name: true } },
             financialStatus: true,
             createdAt: true,
           },
@@ -146,7 +169,8 @@ export async function GET(
       let totalDeduction = 0;
       for (const o of batch.orders) {
         if (o.orderId.endsWith("-Exchange")) continue;
-        totalDeduction += (o.amountUsd ?? 0) - defaultFee;
+        // Per-order fee: zone-rate rules override the seller's default flat fee.
+        totalDeduction += (o.amountUsd ?? 0) - resolveOrderFee(o);
       }
       return {
         ...batch,
@@ -219,10 +243,13 @@ export async function GET(
 // deductions and manual adjustments in a single atomic
 // Prisma transaction.
 //
-// Profit model: per order the fee charged is (sellerRate + profitRate).
-// The company profit is profitRate unless the driver's seller rate
-// exception equals the fee — in that case profit is zero for that order
-// (the driver keeps the whole fee) but the order is still deducted at fee.
+// Profit model: per order the fee charged is (sellerRate + profitRate) by
+// default, or the total fee from a matching Zone Rate Rule (zone-range
+// override — lib/merchantRates.ts) when the seller has rules and the order
+// was not submitted with an explicit sellerRateOverride. The company profit
+// is profitRate unless the driver's seller rate exception equals the fee —
+// in that case profit is zero for that order (the driver keeps the whole fee)
+// but the order is still deducted at fee.
 // ============================================================
 export async function POST(
   request: Request,
@@ -254,13 +281,14 @@ export async function POST(
     // simultaneous payouts can never claim the same returns batch twice. ---
     const batch = await withConcurrencyRetries(() =>
       prisma.$transaction(async (tx) => {
-      // 1. Fetch the Merchant to retrieve default rates
+      // 1. Fetch the Merchant to retrieve default rates + Zone Rate Rules
       const merchant = await tx.merchant.findUnique({
         where: { id: merchantId },
         select: {
           merchantId: true,
           defaultSellerRate: true,
           defaultProfitRate: true,
+          rateRules: true,
         },
       });
 
@@ -272,6 +300,20 @@ export async function POST(
         sellerRateOverride ?? merchant.defaultSellerRate ?? 4.0;
       const profitRate = merchant.defaultProfitRate ?? 0;
       const fee = sellerRate + profitRate;
+      // Zone-aware per-order fee resolution: a matching Zone Rate Rule
+      // overrides the default flat fee (sellerRate + profitRate). An explicit
+      // sellerRateOverride (manual payout) always wins over zone rules.
+      const resolveFee = (
+        o: { zone?: { name?: string | null } | null; createdAt: Date },
+      ) =>
+        sellerRateOverride != null
+          ? fee
+          : resolveCashSellerOrderRate(
+              merchant,
+              merchant.rateRules,
+              o.zone?.name,
+              o.createdAt,
+            ).totalFeeUsd;
 
       // 2. Fetch target orders and calculate grossAdvance + profit
       const advanceOrders = orderIds.length
@@ -285,6 +327,7 @@ export async function POST(
               id: true,
               orderId: true,
               amountUsd: true,
+              zone: { select: { name: true } },
               driverId: true,
               createdAt: true,
             },
@@ -302,10 +345,20 @@ export async function POST(
           o.driverId,
           merchantId,
         );
-        grossAdvance += (o.amountUsd ?? 0) - fee;
+        // Per-order fee: zone-rate rules override the default flat fee unless
+        // an explicit sellerRateOverride was passed.
+        const orderFee = resolveFee(o);
+        grossAdvance += (o.amountUsd ?? 0) - orderFee;
         profit += computeOrderProfit(
-          { defaultSellerRate: sellerRate, defaultProfitRate: profitRate },
+          sellerRateOverride != null
+            ? { defaultSellerRate: sellerRate, defaultProfitRate: profitRate }
+            : {
+                defaultSellerRate: merchant.defaultSellerRate,
+                defaultProfitRate: merchant.defaultProfitRate,
+                rateRules: merchant.rateRules,
+              },
           driverException,
+          { zoneName: o.zone?.name, orderCreatedAt: o.createdAt },
         );
       }
 
@@ -350,6 +403,7 @@ export async function POST(
                 id: true,
                 orderId: true,
                 amountUsd: true,
+                zone: { select: { name: true } },
                 driverId: true,
                 createdAt: true,
               },
@@ -370,7 +424,9 @@ export async function POST(
         // merchant — they carry no price (null), so they deduct $0. This also
         // covers legacy rows that still hold the main order's amountUsd.
         if (o.orderId.endsWith("-Exchange")) continue;
-        deductedReturns += (o.amountUsd ?? 0) - fee;
+        // Per-order fee: zone-rate rules override the default flat fee unless
+        // an explicit sellerRateOverride was passed.
+        deductedReturns += (o.amountUsd ?? 0) - resolveFee(o);
       }
 
       // 4. Sum manual adjustments

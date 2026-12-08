@@ -1,6 +1,6 @@
 # Project map — delivery_system / web-pwa
 
-Generated: 2026-12-03T12:48:32.180Z
+Generated: 2026-12-07T22:27:51.658Z
 Source files scanned: 226
 
 ## How to use this file
@@ -41,7 +41,7 @@ app/403/page.tsx  (27 lines) — Page /403
 app/actions/driverRates.ts  (33 lines) — Server-side authorization: driver rate changes mirror the already-guarded
 app/actions/treasury.ts  (37 lines) — Server-side authorization: creating treasury boxes is a financial action.
 app/admin/drivers/[id]/page.tsx  (726 lines) — ─── Types ────────────────────────────────────────────────────────────────────
-app/admin/libanex/page.tsx  (802 lines) — One of OUR merchants, for assigning imported orders to a seller
+app/admin/libanex/page.tsx  (1114 lines) — One of OUR merchants, for assigning imported orders to a seller
 app/admin/page.tsx  (1572 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 app/admin/treasury/page.tsx  (737 lines) — ── Pending approvals (across every cash box) ──
 app/api/admin/dashboard/approvals/route.ts  (47 lines) — GET — fetch pending merchant approvals data for admin dashboard
@@ -59,12 +59,12 @@ app/api/admin/fix-orders/route.ts  (65 lines) — API endpoint /api/admin/fix-or
 app/api/admin/libanex/export/route.ts  (66 lines) — POST /api/admin/libanex/export — export selected PWA orders into Libanex.
 app/api/admin/libanex/import/route.ts  (74 lines) — POST /api/admin/libanex/import — import selected Libanex orders of one
 app/api/admin/libanex/orders/route.ts  (30 lines) — GET /api/admin/libanex/orders?sellerId=556 — list a seller's Libanex orders
-app/api/admin/libanex/pwa-orders/route.ts  (28 lines) — GET /api/admin/libanex/pwa-orders — list PWA orders that have never been
+app/api/admin/libanex/pwa-orders/route.ts  (34 lines) — GET /api/admin/libanex/pwa-orders — list PWA orders that have never been
 app/api/admin/libanex/sellers/route.ts  (62 lines) — GET /api/admin/libanexsellers — list Libanex sellers for the import picker.
 app/api/admin/libanex/sync/route.ts  (33 lines) — POST /api/admin/libanex/sync — run the incremental Libanex→PWA sync now
 app/api/admin/merchants/[id]/billing/route.ts  (96 lines) — LEGACY / UNUSED BY THE UI: this treats `amountUsd` as the delivery fee,
 app/api/admin/merchants/[id]/cash-payouts/exclude/route.ts  (59 lines) — PATCH /api/admin/merchants/[id]/cash-payouts/exclude
-app/api/admin/merchants/[id]/cash-payouts/route.ts  (515 lines) — GET /api/admin/merchants/[id]/cash-payouts
+app/api/admin/merchants/[id]/cash-payouts/route.ts  (571 lines) — GET /api/admin/merchants/[id]/cash-payouts
 app/api/admin/merchants/[id]/payouts/[batchId]/invoice/route.ts  (164 lines) — LEGACY / UNUSED BY THE UI: reads `amountUsd` as the shipping fee, which
 app/api/admin/merchants/[id]/rate-rules/route.ts  (182 lines) — /api/admin/merchants/[id]/rate-rules
 app/api/admin/merchants/[id]/route.ts  (189 lines) — GET /api/admin/merchants/[id] — Fetch a single merchant with orders and zone rates
@@ -72,7 +72,7 @@ app/api/admin/merchants/list/route.ts  (37 lines) — GET /api/admin/merchants/l
 app/api/admin/merchants/route.ts  (198 lines) — GET /api/admin/merchants — Fetch all merchants with their zone rates
 app/api/admin/orders/archive/route.ts  (52 lines) — API endpoint /api/admin/orders/archive
 app/api/admin/orders/bulk-zone/route.ts  (137 lines) — CAS on status so a concurrent settle/clear can't be clobbered.
-app/api/admin/orders/import-sheet/route.ts  (305 lines) — ─── POST /api/admin/orders/import-sheet ────────────────────────────────────────
+app/api/admin/orders/import-sheet/route.ts  (399 lines) — ─── POST /api/admin/orders/import-sheet ────────────────────────────────────────
 app/api/admin/orders/move-from-cp/route.ts  (129 lines) — ─── POST /api/admin/orders/move-from-cp ──────────────────────────────────────
 app/api/admin/orders/return/route.ts  (417 lines) — ─── PATCH /api/admin/orders/return ──────────────────────────────────────────
 app/api/admin/orders/returns/route.ts  (132 lines) — ─── PATCH /api/admin/orders/returns ────────────────────────────────────────
@@ -82,7 +82,7 @@ app/api/admin/permission-groups/route.ts  (85 lines) — GET /api/admin/permissi
 app/api/admin/pickup-batches/[id]/assign/route.ts  (85 lines) — PATCH /api/admin/pickup-batches/[id]/assign — Assign a driver to a batch.
 app/api/admin/pickup-batches/[id]/receive/route.ts  (141 lines) — PATCH /api/admin/pickup-batches/[id]/receive — Warehouse intake reconciliation.
 app/api/admin/pickup-batches/route.ts  (56 lines) — GET /api/admin/pickup-batches — Pickup batches for the warehouse intake /
-app/api/admin/profit/route.ts  (207 lines) — GET /api/admin/profit
+app/api/admin/profit/route.ts  (218 lines) — GET /api/admin/profit
 app/api/admin/return-batches/route.ts  (367 lines) — GET /api/admin/return-batches — Return-to-Seller handoff batches created by
 app/api/admin/treasury/route.ts  (79 lines) — GET /api/admin/treasury — List all TreasuryBoxes
 app/api/admin/treasury/transactions/[id]/approve/route.ts  (153 lines) — POST /api/admin/treasury/transactions/[id]/approve — Phase 2 (Approve)
@@ -108,8 +108,8 @@ app/api/drivers/payouts/route.ts  (220 lines) — GET /api/drivers/payouts — F
 app/api/health/route.ts  (83 lines) — GET /api/health
 app/api/merchant/notification-settings/route.ts  (96 lines) — GET   /api/merchant/notification-settings → normalized preferences
 app/api/merchant/notifications/route.ts  (146 lines) — GET   /api/merchant/notifications          → unread count + recent notifications
-app/api/merchant/orders/import-sheet/config/route.ts  (72 lines) — ─── PATCH /api/merchant/orders/import-sheet/config ───────────────────────────
-app/api/merchant/orders/import-sheet/route.ts  (304 lines) — ─── POST /api/merchant/orders/import-sheet ───────────────────────────────────
+app/api/merchant/orders/import-sheet/config/route.ts  (93 lines) — ─── PATCH /api/merchant/orders/import-sheet/config ───────────────────────────
+app/api/merchant/orders/import-sheet/route.ts  (396 lines) — ─── POST /api/merchant/orders/import-sheet ───────────────────────────────────
 app/api/merchant/orders/route.ts  (187 lines) — POST /api/merchant/orders — Merchant-scoped order creation
 app/api/merchant/pickup-batches/route.ts  (185 lines) — POST creates a PickupBatch from a set of the merchant's CP-staged orders;
 app/api/merchant/return-batches/route.ts  (144 lines) — GET /api/merchant/return-batches — the authenticated merchant's
@@ -123,7 +123,7 @@ app/api/orders/correction/route.ts  (121 lines) — API endpoint /api/orders/cor
 app/api/orders/route.ts  (1612 lines) — ─── GET /api/orders ──────────────────────────────────────────────────────────
 app/api/orders/waybill/route.ts  (131 lines) — ─── POST /api/orders/waybill ───────────────────────────────────────────────
 app/api/statements/[id]/pay/route.ts  (203 lines) — POST /api/statements/[id]/pay — Phase 1 (Pay) a statement into a cashbox.
-app/api/statements/route.ts  (340 lines) — NOTE: only IDs are accepted from the client. The client may also send
+app/api/statements/route.ts  (353 lines) — NOTE: only IDs are accepted from the client. The client may also send
 app/api/statistics/route.ts  (364 lines) — GET /api/statistics
 app/api/track/[token]/[orderId]/route.ts  (293 lines) — GET   /api/track/<token>/<orderId>
 app/api/track/[token]/route.ts  (264 lines) — GET /api/track/<orderId>
@@ -147,7 +147,7 @@ app/merchants/[id]/MerchantClient.tsx  (987 lines) — Day/month/year, matching 
 app/merchants/[id]/page.tsx  (48 lines) — Page /merchants/[id]
 app/merchants/[id]/payouts/[batchId]/BatchDetailClient.tsx  (487 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 app/merchants/[id]/payouts/[batchId]/page.tsx  (64 lines) — Page /merchants/[id]/payouts/[batchId]
-app/merchants/page.tsx  (1228 lines) — Add Modal State
+app/merchants/page.tsx  (1262 lines) — Add Modal State
 app/orders/page.tsx  (7754 lines) — A negative order amount is a payout (refund / paid on someone's behalf), not a
 app/orders/print/page.tsx  (949 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 app/page.tsx  (66 lines) — Page / (landing)
@@ -159,7 +159,7 @@ app/print/merchant/returns/[batchId]/page.tsx  (352 lines) — ─── Return 
 app/print/merchant/statements/[id]/PrintControls.tsx  (13 lines) — Client component that owns all interactive print behavior.
 app/print/merchant/statements/[id]/page.tsx  (351 lines) — ─── Helpers ──────────────────────────────────────────────────────────────────
 app/print/merchants/[id]/payouts/[batchId]/PrintControls.tsx  (13 lines) — Client component that owns all interactive print behavior.
-app/print/merchants/[id]/payouts/[batchId]/page.tsx  (438 lines) — ─── Types ────────────────────────────────────────────────────────────────────
+app/print/merchants/[id]/payouts/[batchId]/page.tsx  (463 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 app/print/orders/PdfDownloadTrigger.tsx  (121 lines) — Renders a "Download PDF" button just above the orders table (hidden when the
 app/print/orders/PrintTrigger.tsx  (16 lines) — Renders nothing — just triggers the browser print dialog
 app/print/orders/manifest/ManifestPrintButton.tsx  (18 lines) — Client component that owns the interactive print behavior for the RTS
@@ -167,7 +167,7 @@ app/print/orders/manifest/page.tsx  (305 lines) — ─── Types ────
 app/print/orders/page.tsx  (479 lines) — Shared Prisma client singleton (see lib/prisma.ts) — one client per process, reused across requests.
 app/settlements/page.tsx  (1260 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 app/signup/page.tsx  (222 lines) — Redirect to login with success query parameter
-app/statements/page.tsx  (695 lines) — ── Pay Statement Modal State ──
+app/statements/page.tsx  (707 lines) — ── Pay Statement Modal State ──
 app/statistics/page.tsx  (952 lines) — ─── Statistics & Analytics ───────────────────────────────────────────────────
 app/track/[token]/[orderId]/page.tsx  (661 lines) — Public customer-facing tracking page
 app/track/[token]/page.tsx  (584 lines) — Types
@@ -199,10 +199,10 @@ components/drivers/SellerRateForm.tsx  (94 lines) — Shared component SellerRat
 components/merchant/NotificationBell.tsx  (321 lines) — Merchant notification bell.
 components/merchant/NotificationSettingsModal.tsx  (80 lines) — Merchant notification preferences modal (opened from the notification bell).
 components/merchant/NotificationSettingsPanel.tsx  (269 lines) — Shared merchant notification-preferences panel.
-components/merchants/CashSellerWorkspace.tsx  (1402 lines) — ─── Types ────────────────────────────────────────────────────────────────────
-components/orders/GlobalSheetImportModal.tsx  (517 lines) — ─── Types ────────────────────────────────────────────────────────────────────
-components/orders/ImportGoogleSheetsModal.tsx  (394 lines) — Overridable endpoints: the admin flow posts to /api/admin/... and saves the
-components/orders/UniversalStaffScannerModal.tsx  (872 lines) — ─── Types ────────────────────────────────────────────────────────────────────
+components/merchants/CashSellerWorkspace.tsx  (1422 lines) — ─── Types ────────────────────────────────────────────────────────────────────
+components/orders/GlobalSheetImportModal.tsx  (846 lines) — ─── Types ────────────────────────────────────────────────────────────────────
+components/orders/ImportGoogleSheetsModal.tsx  (728 lines) — Overridable endpoints: the admin flow posts to /api/admin/... and saves the
+components/orders/UniversalStaffScannerModal.tsx  (917 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 components/orders/WarehouseIntakePanel.tsx  (616 lines) — ─── Types (mirror GET /api/admin/pickup-batches) ────────────────────────────
 components/orders/WaybillUploadReport.tsx  (272 lines) — ─── Waybill upload result report ────────────────────────────────────────────
 components/payouts/ConfirmPayoutModal.tsx  (172 lines) — Per-rate commission lines, computed by the caller through the
@@ -216,9 +216,9 @@ lib/driver-reasons.ts  (132 lines) — Shared driver exception reason codes (pos
 lib/excel-export.ts  (100 lines) — ─── Shared Excel export helpers ─────────────────────────────────────────────
 lib/exchange.ts  (86 lines) — Shared fields of an Order needed to build the "-Exchange" proof order.
 lib/jwt.ts  (150 lines) — ─── Canonical session-JWT primitives ─────────────────────────────────────────
-lib/libanexSync.ts  (980 lines) — One-way sync: Libanex (partner delivery system) → this PWA.
+lib/libanexSync.ts  (1081 lines) — One-way sync: Libanex (partner delivery system) → this PWA.
 lib/logoUpload.ts  (48 lines) — Directory (relative to the project root) where merchant logo files are stored.
-lib/merchantRates.ts  (173 lines) — Merchant shipping-rate resolution (single source of truth).
+lib/merchantRates.ts  (250 lines) — Merchant shipping-rate resolution (single source of truth).
 lib/notifications.ts  (102 lines) — Notification base-URL resolution.
 lib/notifications/dispatcher.ts  (216 lines) — Merchant notification dispatcher.
 lib/notifications/types.ts  (134 lines) — Shared notification types & preference normalization.
@@ -229,7 +229,7 @@ lib/order-money.ts  (299 lines) — Order money validation — single source of 
 lib/permissions.ts  (278 lines) — ─── Shared System Permission Catalog ─────────────────────────────────────────
 lib/pii.ts  (43 lines) — ─── PII masking helpers for server logs ────────────────────────────────────
 lib/prisma.ts  (12 lines) — Business rule module lib/prisma.ts
-lib/profit.ts  (137 lines) — ============================================================
+lib/profit.ts  (169 lines) — ============================================================
 lib/rate-limit.ts  (146 lines) — ─── In-memory sliding-window rate limiter ──────────────────────────────────
 lib/sequences.ts  (76 lines) — Allocate the next treasury transaction reference number.
 lib/server-permissions.ts  (242 lines) — Authenticates the session cookie and loads the user from the database.
@@ -293,7 +293,7 @@ prisma/schema.prisma  (646 lines) — ==========================================
 - **GET /api/admin/libanex/orders** — GET /api/admin/libanex/orders?sellerId=556 — list a seller's Libanex orders  
   file: `app/api/admin/libanex/orders/route.ts` (30 lines)
 - **GET /api/admin/libanex/pwa-orders** — GET /api/admin/libanex/pwa-orders — list PWA orders that have never been  
-  file: `app/api/admin/libanex/pwa-orders/route.ts` (28 lines)
+  file: `app/api/admin/libanex/pwa-orders/route.ts` (34 lines)
 - **GET /api/admin/libanex/sellers** — GET /api/admin/libanexsellers — list Libanex sellers for the import picker.  
   file: `app/api/admin/libanex/sellers/route.ts` (62 lines)
 - **POST /api/admin/libanex/sync** — POST /api/admin/libanex/sync — run the incremental Libanex→PWA sync now  
@@ -303,7 +303,7 @@ prisma/schema.prisma  (646 lines) — ==========================================
 - **PATCH /api/admin/merchants/[id]/cash-payouts/exclude** — PATCH /api/admin/merchants/[id]/cash-payouts/exclude  
   file: `app/api/admin/merchants/[id]/cash-payouts/exclude/route.ts` (59 lines)
 - **GET, POST /api/admin/merchants/[id]/cash-payouts** — GET /api/admin/merchants/[id]/cash-payouts  
-  file: `app/api/admin/merchants/[id]/cash-payouts/route.ts` (515 lines)
+  file: `app/api/admin/merchants/[id]/cash-payouts/route.ts` (571 lines)
 - **GET /api/admin/merchants/[id]/payouts/[batchId]/invoice** — LEGACY / UNUSED BY THE UI: reads `amountUsd` as the shipping fee, which  
   file: `app/api/admin/merchants/[id]/payouts/[batchId]/invoice/route.ts` (164 lines)
 - **GET, POST, DELETE /api/admin/merchants/[id]/rate-rules** — /api/admin/merchants/[id]/rate-rules  
@@ -319,7 +319,7 @@ prisma/schema.prisma  (646 lines) — ==========================================
 - **PATCH /api/admin/orders/bulk-zone** — CAS on status so a concurrent settle/clear can't be clobbered.  
   file: `app/api/admin/orders/bulk-zone/route.ts` (137 lines)
 - **POST /api/admin/orders/import-sheet** — ─── POST /api/admin/orders/import-sheet ────────────────────────────────────────  
-  file: `app/api/admin/orders/import-sheet/route.ts` (305 lines)
+  file: `app/api/admin/orders/import-sheet/route.ts` (399 lines)
 - **POST /api/admin/orders/move-from-cp** — ─── POST /api/admin/orders/move-from-cp ──────────────────────────────────────  
   file: `app/api/admin/orders/move-from-cp/route.ts` (129 lines)
 - **PATCH /api/admin/orders/return** — ─── PATCH /api/admin/orders/return ──────────────────────────────────────────  
@@ -339,7 +339,7 @@ prisma/schema.prisma  (646 lines) — ==========================================
 - **GET /api/admin/pickup-batches** — GET /api/admin/pickup-batches — Pickup batches for the warehouse intake /  
   file: `app/api/admin/pickup-batches/route.ts` (56 lines)
 - **GET /api/admin/profit** — GET /api/admin/profit  
-  file: `app/api/admin/profit/route.ts` (207 lines)
+  file: `app/api/admin/profit/route.ts` (218 lines)
 - **GET, POST /api/admin/return-batches** — GET /api/admin/return-batches — Return-to-Seller handoff batches created by  
   file: `app/api/admin/return-batches/route.ts` (367 lines)
 - **GET, POST /api/admin/treasury** — GET /api/admin/treasury — List all TreasuryBoxes  
@@ -391,9 +391,9 @@ prisma/schema.prisma  (646 lines) — ==========================================
 - **GET, PATCH /api/merchant/notifications** — GET   /api/merchant/notifications          → unread count + recent notifications  
   file: `app/api/merchant/notifications/route.ts` (146 lines)
 - **PATCH /api/merchant/orders/import-sheet/config** — ─── PATCH /api/merchant/orders/import-sheet/config ───────────────────────────  
-  file: `app/api/merchant/orders/import-sheet/config/route.ts` (72 lines)
+  file: `app/api/merchant/orders/import-sheet/config/route.ts` (93 lines)
 - **POST /api/merchant/orders/import-sheet** — ─── POST /api/merchant/orders/import-sheet ───────────────────────────────────  
-  file: `app/api/merchant/orders/import-sheet/route.ts` (304 lines)
+  file: `app/api/merchant/orders/import-sheet/route.ts` (396 lines)
 - **POST /api/merchant/orders** — POST /api/merchant/orders — Merchant-scoped order creation  
   file: `app/api/merchant/orders/route.ts` (187 lines)
 - **POST, GET /api/merchant/pickup-batches** — POST creates a PickupBatch from a set of the merchant's CP-staged orders;  
@@ -421,7 +421,7 @@ prisma/schema.prisma  (646 lines) — ==========================================
 - **POST /api/statements/[id]/pay** — POST /api/statements/[id]/pay — Phase 1 (Pay) a statement into a cashbox.  
   file: `app/api/statements/[id]/pay/route.ts` (203 lines)
 - **GET, POST /api/statements** — NOTE: only IDs are accepted from the client. The client may also send  
-  file: `app/api/statements/route.ts` (340 lines)
+  file: `app/api/statements/route.ts` (353 lines)
 - **GET /api/statistics** — GET /api/statistics  
   file: `app/api/statistics/route.ts` (364 lines)
 - **GET, PATCH /api/track/[token]/[orderId]** — GET   /api/track/<token>/<orderId>  
@@ -625,7 +625,7 @@ type Props = {
 ### `components/merchant/NotificationSettingsPanel.tsx` (269 lines)
 > Shared merchant notification-preferences panel.
 
-### `components/merchants/CashSellerWorkspace.tsx` (1402 lines)
+### `components/merchants/CashSellerWorkspace.tsx` (1422 lines)
 > ─── Types ────────────────────────────────────────────────────────────────────
 
 ```ts
@@ -635,7 +635,7 @@ interface CashSellerWorkspaceProps {
 }
 ```
 
-### `components/orders/GlobalSheetImportModal.tsx` (517 lines)
+### `components/orders/GlobalSheetImportModal.tsx` (846 lines)
 > ─── Types ────────────────────────────────────────────────────────────────────
 
 ```ts
@@ -645,7 +645,7 @@ interface GlobalSheetImportModalProps {
 }
 ```
 
-### `components/orders/ImportGoogleSheetsModal.tsx` (394 lines)
+### `components/orders/ImportGoogleSheetsModal.tsx` (728 lines)
 > Overridable endpoints: the admin flow posts to /api/admin/... and saves the
 
 ```ts
@@ -653,7 +653,7 @@ interface ImportGoogleSheetsModalProps {
   merchantId: string | number;
   savedConfig?: {
     startRow?: number;
-    colMapping?: Record<string, number>;
+    colMapping?: Record<string, number | null>;
   } | null;
   onSuccess: () => void;
   onClose: () => void;
@@ -665,7 +665,7 @@ interface ImportGoogleSheetsModalProps {
 }
 ```
 
-### `components/orders/UniversalStaffScannerModal.tsx` (872 lines)
+### `components/orders/UniversalStaffScannerModal.tsx` (917 lines)
 > ─── Types ────────────────────────────────────────────────────────────────────
 
 ```ts
@@ -1008,7 +1008,7 @@ export function getSessionCookieOptions(requestedSecure: boolean): {
 
 ```
 
-### `lib/libanexSync.ts` (980 lines)
+### `lib/libanexSync.ts` (1081 lines)
 > One-way sync: Libanex (partner delivery system) → this PWA.
 
 ```ts
@@ -1050,11 +1050,12 @@ export interface ExportSummary {
 
 export interface PwaOrderPreview {
 
-// PWA orders that have never been exported to Libanex (no LibanexLink),
+// Filters accepted by listExportableOrders (all optional).
+export interface ExportableOrdersFilter {
+
+// PWA orders that have never been exported to Libanex (no LibanexLink) and
 export async function listExportableOrders(
-  search: string,
-  limit = 100,
-): Promise<PwaOrderPreview[]> {
+  options: ExportableOrdersFilter = {},
 
 // Export selected PWA orders into Libanex under `sellerId` with the chosen
 export async function exportOrdersToLibanex(
@@ -1086,7 +1087,7 @@ export async function saveMerchantLogo(file: File): Promise<string> {
 
 ```
 
-### `lib/merchantRates.ts` (173 lines)
+### `lib/merchantRates.ts` (250 lines)
 > Merchant shipping-rate resolution (single source of truth).
 
 ```ts
@@ -1108,6 +1109,19 @@ export function resolveMerchantShippingRate(
   zoneBase: ZoneBasePriceLike | null | undefined,
   orderCreatedAt: Date | string,
 ): ResolvedMerchantRate {
+
+// Merchant rate fields needed by the cash-seller resolver.
+export interface CashSellerRateInput {
+
+export interface ResolvedCashSellerRate {
+
+// Pure resolver for CASH SELLERS: a matching Zone Rate Rule acts as a
+export function resolveCashSellerOrderRate(
+  merchant: CashSellerRateInput,
+  rules: MerchantRateRuleLike[] | null | undefined,
+  zoneName: string | null | undefined,
+  orderCreatedAt: Date | string,
+): ResolvedCashSellerRate {
 
 // Load a merchant's rate rules with one query. Accepts a plain Prisma client
 export async function loadMerchantRateRules(
@@ -1336,7 +1350,7 @@ export default prisma;
 
 ```
 
-### `lib/profit.ts` (137 lines)
+### `lib/profit.ts` (169 lines)
 > ============================================================
 
 ```ts
@@ -1346,7 +1360,7 @@ export interface ProfitMerchant {
 export function computeOrderProfit(
   merchant: ProfitMerchant,
   driverException: number | null | undefined,
-): number {
+  orderContext?: { zoneName?: string | null; orderCreatedAt?: Date | string },
 
 // Resolve a driver's seller rate exception for a merchant.
 export async function resolveDriverSellerException(

@@ -10,8 +10,9 @@ interface UnpaidOrder {
   amountUsd: number;
   collectedUsd: number;
   zoneId: string;
+  zoneName?: string | null; // zone name (when the API resolved it), shown next to the fee
   driverId?: string | null;
-  sellerRate?: number; // effective rate resolved by the API
+  sellerRate?: number; // effective rate resolved by the API (zone rules override the default flat fee)
   createdAt: string;
 }
 
@@ -21,9 +22,10 @@ interface PendingReturn {
   // null for "-Exchange" proof orders: the item simply went back to the
   // merchant, so it carries no price and deducts $0.
   amountUsd: number | null;
+  zoneName?: string | null; // zone name (when the API resolved it), shown next to the deduction
   driverId?: string | null;
   financialStatus?: string;
-  sellerRate?: number; // effective rate resolved by the API
+  sellerRate?: number; // effective rate resolved by the API (zone rules override the default flat fee)
   createdAt: string;
 }
 
@@ -763,10 +765,11 @@ export default function CashSellerWorkspace({
                   </tr>
                 ) : (
                   visibleUnpaidOrders.map((order) => {
-                    const advance = computeAdvance(
-                      order.amountUsd,
-                      defaultSellerRate,
-                    );
+                    // Per-row effective fee: the API resolves zone-rate-rule
+                    // overrides per order, so use each row's resolved rate and
+                    // fall back to the flat default only when none was sent.
+                    const rowRate = order.sellerRate ?? defaultSellerRate;
+                    const advance = computeAdvance(order.amountUsd, rowRate);
                     return (
                       <tr
                         key={order.id}
@@ -788,13 +791,20 @@ export default function CashSellerWorkspace({
                         <td className="px-2 py-2 text-right font-mono text-gray-400">
                           ${order.amountUsd.toFixed(2)}
                         </td>
-                        <td
-                          className={`px-4 py-2 text-right font-mono ${
-                            advance < 0 ? "text-red-400" : "text-green-400"
-                          }`}
-                        >
-                          {advance < 0 ? "−" : ""}$
-                          {Math.abs(advance).toFixed(2)}
+                        <td className="px-4 py-2 text-right font-mono">
+                          <div
+                            className={
+                              advance < 0 ? "text-red-400" : "text-green-400"
+                            }
+                          >
+                            {advance < 0 ? "−" : ""}$
+                            {Math.abs(advance).toFixed(2)}
+                          </div>
+                          {order.zoneName && (
+                            <div className="text-[9px] text-gray-500 font-sans whitespace-nowrap">
+                              Zone {order.zoneName} · ${rowRate.toFixed(2)} fee
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-2 text-center">
                           <button
@@ -1000,9 +1010,12 @@ export default function CashSellerWorkspace({
                     const amount = ret.amountUsd;
                     const isExchangeProof =
                       ret.orderId.endsWith("-Exchange") || amount == null;
+                    // Per-row effective fee: the API resolves zone-rate-rule
+                    // overrides per order; fall back to the flat default rate.
+                    const rowRate = ret.sellerRate ?? defaultSellerRate;
                     const deduction = isExchangeProof
                       ? 0
-                      : computeAdvance(amount, defaultSellerRate);
+                      : computeAdvance(amount, rowRate);
                     return (
                       <tr
                         key={ret.id}
@@ -1029,8 +1042,15 @@ export default function CashSellerWorkspace({
                         <td className="px-2 py-2 text-right font-mono text-gray-400">
                           {amount == null ? "—" : `$${amount.toFixed(2)}`}
                         </td>
-                        <td className="px-4 py-2 text-right font-mono text-orange-400">
-                          −${deduction.toFixed(2)}
+                        <td className="px-4 py-2 text-right font-mono">
+                          <div className="text-orange-400">
+                            −${deduction.toFixed(2)}
+                          </div>
+                          {ret.zoneName && !isExchangeProof && (
+                            <div className="text-[9px] text-gray-500 font-sans whitespace-nowrap">
+                              Zone {ret.zoneName} · ${rowRate.toFixed(2)} fee
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );

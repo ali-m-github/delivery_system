@@ -973,9 +973,25 @@ export default function SellersPage() {
                   Zone Rate Rules: {selectedSeller.merchantName}
                 </h2>
                 <p className="text-sm text-gray-400 mt-1">
-                  Charge this seller per order for a range of zones, effective
-                  from a date. Orders outside every rule (or received before
-                  its effective date) are charged the universal zone price.
+                  {selectedSeller.isCashSeller ? (
+                    <>
+                      Cash seller: rules override this seller&rsquo;s default
+                      cash rate ($
+                      {(
+                        (Number(selectedSeller.defaultSellerRate) || 0) +
+                        (Number(selectedSeller.defaultProfitRate) || 0)
+                      ).toFixed(2)}
+                      ) for matching zones from the effective date. Unmatched
+                      orders keep using the seller&rsquo;s default rate.
+                    </>
+                  ) : (
+                    <>
+                      Charge this seller per order for a range of zones,
+                      effective from a date. Orders outside every rule (or
+                      received before its effective date) are charged the
+                      universal zone price.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -1134,8 +1150,26 @@ export default function SellersPage() {
                           colSpan={5}
                           className="p-8 text-center text-gray-500"
                         >
-                          No rules yet — this seller is charged the universal
-                          zone price for every order.
+                          {selectedSeller.isCashSeller ? (
+                            <>
+                              No rules yet — this cash seller keeps its default
+                              cash rate ($
+                              {(
+                                (Number(selectedSeller.defaultSellerRate) ||
+                                  0) +
+                                  (Number(selectedSeller.defaultProfitRate) ||
+                                    0)
+                              ).toFixed(2)}
+                              ) for every order. Add a rule to override the
+                              default for specific zones from an effective
+                              date.
+                            </>
+                          ) : (
+                            <>
+                              No rules yet — this seller is charged the
+                              universal zone price for every order.
+                            </>
+                          )}
                         </td>
                       </tr>
                     ) : (

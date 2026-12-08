@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 import prisma from "@/lib/prisma";
+import { resolveCashSellerOrderRate } from "@/lib/merchantRates";
 import { PrintControls } from "./PrintControls";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -108,13 +109,18 @@ export default async function PrintSellerInvoicePage({
           logoUrl: true,
           defaultSellerRate: true,
           defaultProfitRate: true,
+          // Zone Rate Rules override the cash seller's default flat rate
+          // per order zone (lib/merchantRates.ts resolveCashSellerOrderRate).
+          rateRules: true,
         },
       },
       orders: {
         orderBy: { createdAt: "asc" },
+        include: { zone: { select: { name: true } } },
       },
       resolvedReturns: {
         orderBy: { createdAt: "asc" },
+        include: { zone: { select: { name: true } } },
       },
       adjustments: {
         orderBy: { createdAt: "asc" },
@@ -130,40 +136,59 @@ export default async function PrintSellerInvoicePage({
     );
   }
 
-  // Cash seller rate charged per order = seller rate + profit rate.
-  // This is the shipping fee the seller is charged on each order.
-  const cashSellerRate =
-    (batch.merchant.defaultSellerRate ?? 4.0) +
-    (batch.merchant.defaultProfitRate ?? 0);
+  // Per-order fee for a cash seller: default = seller rate + profit rate
+  // ($4.00 fallback), overridden by a matching Zone Rate Rule (zone-range
+  // override — the rule's USD rate becomes the TOTAL per-order fee) via
+  // resolveCashSellerOrderRate (lib/merchantRates.ts). Keyed on the order's
+  // creation date so historical invoices keep the fee that applied then.
+  const resolveFee = (o: {
+    zone?: { name?: string | null } | null;
+    createdAt: Date;
+  }) =>
+    resolveCashSellerOrderRate(
+      {
+        defaultSellerRate: batch.merchant.defaultSellerRate,
+        defaultProfitRate: batch.merchant.defaultProfitRate,
+      },
+      batch.merchant.rateRules ?? [],
+      o.zone?.name,
+      o.createdAt,
+    ).totalFeeUsd;
 
   // ── Build line items ──
-  const orderLines: InvoiceLine[] = batch.orders.map((o) => ({
-    id: o.id,
-    orderId: o.orderId,
-    customerName: o.customerName,
-    customerPhone: o.customerPhone,
-    customerAddress: o.customerAddress,
-    createdAt: o.createdAt.toISOString(),
-    amountUsd: o.amountUsd ?? 0,
-    shippingUsd: cashSellerRate,
-    netToSeller: (o.amountUsd ?? 0) - cashSellerRate,
-    type: "advance",
-    financialStatus: o.financialStatus,
-  }));
+  const orderLines: InvoiceLine[] = batch.orders.map((o) => {
+    const fee = resolveFee(o);
+    return {
+      id: o.id,
+      orderId: o.orderId,
+      customerName: o.customerName,
+      customerPhone: o.customerPhone,
+      customerAddress: o.customerAddress,
+      createdAt: o.createdAt.toISOString(),
+      amountUsd: o.amountUsd ?? 0,
+      shippingUsd: fee,
+      netToSeller: (o.amountUsd ?? 0) - fee,
+      type: "advance",
+      financialStatus: o.financialStatus,
+    };
+  });
 
-  const returnLines: InvoiceLine[] = batch.resolvedReturns.map((r) => ({
-    id: r.id,
-    orderId: r.orderId,
-    customerName: r.customerName,
-    customerPhone: r.customerPhone,
-    customerAddress: r.customerAddress,
-    createdAt: r.createdAt.toISOString(),
-    amountUsd: r.amountUsd ?? 0,
-    shippingUsd: cashSellerRate,
-    netToSeller: (r.amountUsd ?? 0) - cashSellerRate,
-    type: "return",
-    financialStatus: r.financialStatus,
-  }));
+  const returnLines: InvoiceLine[] = batch.resolvedReturns.map((r) => {
+    const fee = resolveFee(r);
+    return {
+      id: r.id,
+      orderId: r.orderId,
+      customerName: r.customerName,
+      customerPhone: r.customerPhone,
+      customerAddress: r.customerAddress,
+      createdAt: r.createdAt.toISOString(),
+      amountUsd: r.amountUsd ?? 0,
+      shippingUsd: fee,
+      netToSeller: (r.amountUsd ?? 0) - fee,
+      type: "return",
+      financialStatus: r.financialStatus,
+    };
+  });
 
   const adjustments: InvoiceAdjustment[] = batch.adjustments.map((a) => ({
     id: a.id,

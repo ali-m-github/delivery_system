@@ -1,4 +1,8 @@
 import prisma from "@/lib/prisma";
+import {
+  resolveCashSellerOrderRate,
+  type MerchantRateRuleLike,
+} from "@/lib/merchantRates";
 
 // ============================================================
 // Cash seller profit helpers
@@ -28,34 +32,62 @@ import prisma from "@/lib/prisma";
 export interface ProfitMerchant {
   defaultSellerRate: number | null;
   defaultProfitRate: number | null;
+  /**
+   * Optional Zone Rate Rules (lib/merchantRates.ts). When present together
+   * with an order context, the per-order fee is resolved zone-aware via
+   * resolveCashSellerOrderRate instead of the flat default rate.
+   */
+  rateRules?: MerchantRateRuleLike[];
 }
 
 /**
  * Compute the company profit for a single order.
  *
- * @param merchant          The cash seller merchant (rates).
+ * @param merchant          The cash seller merchant (rates, optional rate rules).
  * @param driverException   The driver's seller rate exception (USD) for this
  *                          merchant, or null when the driver has no exception.
+ * @param orderContext      Optional order context (zone name + creation date).
+ *                          When the merchant has rate rules and an
+ *                          orderCreatedAt is provided, the per-order fee is
+ *                          resolved zone-aware (resolveCashSellerOrderRate).
  * @returns                 The profit in USD for this order (>= 0).
  */
 export function computeOrderProfit(
   merchant: ProfitMerchant,
   driverException: number | null | undefined,
+  orderContext?: { zoneName?: string | null; orderCreatedAt?: Date | string },
 ): number {
-  const sellerRate = merchant.defaultSellerRate ?? 0;
-  const profitRate = merchant.defaultProfitRate ?? 0;
-  const fee = sellerRate + profitRate;
+  let totalFeeUsd: number;
+  let profitRateUsd: number;
+
+  if (merchant.rateRules?.length && orderContext?.orderCreatedAt != null) {
+    // Zone-aware resolution: a matching Zone Rate Rule overrides the flat
+    // default rate as the TOTAL per-order fee for this order.
+    const resolved = resolveCashSellerOrderRate(
+      merchant,
+      merchant.rateRules,
+      orderContext.zoneName,
+      orderContext.orderCreatedAt,
+    );
+    totalFeeUsd = resolved.totalFeeUsd;
+    profitRateUsd = resolved.profitRateUsd;
+  } else {
+    const sellerRate = merchant.defaultSellerRate ?? 0;
+    const profitRate = merchant.defaultProfitRate ?? 0;
+    totalFeeUsd = sellerRate + profitRate;
+    profitRateUsd = profitRate;
+  }
 
   // Driver exception == cash seller rate + profit => no profit for the company.
   if (
     driverException != null &&
     driverException > 0 &&
-    Math.abs(driverException - fee) < 1e-6
+    Math.abs(driverException - totalFeeUsd) < 1e-6
   ) {
     return 0;
   }
 
-  return profitRate;
+  return profitRateUsd;
 }
 
 /**
