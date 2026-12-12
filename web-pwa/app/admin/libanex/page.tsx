@@ -93,6 +93,34 @@ const LX_FIN_CODES = [
   "UP", "UR", "WC", "WD", "WO", "XD", "XS", "XW",
 ];
 
+function parseOrderSearchTokens(query: string): string[] {
+  return query
+    .split(",")
+    .flatMap((part) => part.split("\n"))
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function matchesOrderSearchTokens(
+  tokens: string[],
+  orderId: string | null | undefined,
+  customerName: string | null | undefined,
+  customerPhone: string | null | undefined,
+): boolean {
+  if (tokens.length === 0) return true;
+  const id = (orderId || "").toLowerCase();
+  const name = (customerName || "").toLowerCase();
+  const phone = customerPhone || "";
+  const phoneDigits = phone.replace(/\D/g, "");
+  return tokens.some((token) => {
+    if (id.includes(token) || name.includes(token) || phone.includes(token)) {
+      return true;
+    }
+    const digits = token.replace(/\D/g, "");
+    return digits.length > 0 && phoneDigits.includes(digits);
+  });
+}
+
 export default function LibanexAdminPage() {
   const [query, setQuery] = useState("");
   const [sellers, setSellers] = useState<SellerRow[]>([]);
@@ -108,9 +136,10 @@ export default function LibanexAdminPage() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [importingSelected, setImportingSelected] = useState(false);
-  // Client-side date filter on the picker: orders whose Libanex date_rcvd is
-  // NOT that calendar day are hidden ("YYYY-MM-DD" or "" = no filter).
+  // Client-side date & search filters on the picker: orders that don't match
+  // are hidden ("YYYY-MM-DD" or "" = no date filter).
   const [previewDate, setPreviewDate] = useState("");
+  const [previewQuery, setPreviewQuery] = useState("");
 
   // Which of our merchants newly imported orders are assigned to ("" = none)
   const [merchantOptions, setMerchantOptions] = useState<MerchantOption[]>([]);
@@ -158,24 +187,16 @@ export default function LibanexAdminPage() {
         (row) => fmt.format(new Date(row.createdAt)) === exportDate,
       );
     }
-    const tokens = exportQuery
-      .split(",")
-      .flatMap((part) => part.split("\n"))
-      .map((t) => t.trim().toLowerCase())
-      .filter(Boolean);
+    const tokens = parseOrderSearchTokens(exportQuery);
     if (tokens.length > 0) {
-      rows = rows.filter((row) => {
-        const id = row.orderId.toLowerCase();
-        const name = (row.customerName || "").toLowerCase();
-        const phone = row.customerPhone || "";
-        const phoneDigits = phone.replace(/\D/g, "");
-        return tokens.some((token) => {
-          if (id.includes(token) || name.includes(token) || phone.includes(token))
-            return true;
-          const digits = token.replace(/\D/g, "");
-          return digits.length > 0 && phoneDigits.includes(digits);
-        });
-      });
+      rows = rows.filter((row) =>
+        matchesOrderSearchTokens(
+          tokens,
+          row.orderId,
+          row.customerName,
+          row.customerPhone,
+        ),
+      );
     }
     return rows;
   }, [exportRows, exportMerchantId, exportDate, exportQuery]);
@@ -221,6 +242,7 @@ export default function LibanexAdminPage() {
     setImportResult(null);
     setSelected(new Set());
     setPreviewDate("");
+    setPreviewQuery("");
     setPreviewLoading(true);
     try {
       const res = await fetch(
@@ -303,33 +325,62 @@ export default function LibanexAdminPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exportQuery]);
 
-  // Rows currently visible in the picker after the date filter. When the
-  // filter is empty this is simply every loaded row.
+  // Rows currently visible in the picker after the date and search filters.
   const filteredPreviewRows = useMemo(() => {
-    if (!previewDate) return previewRows;
-    // Libanex date_rcvd is "YYYY-MM-DD HH:MM:SS" (server local time), so only
-    // the leading date part matters for the filter.
-    return previewRows.filter((r) =>
-      (r.date_rcvd ?? "").trim().startsWith(previewDate),
-    );
-  }, [previewRows, previewDate]);
+    let rows = previewRows;
+    if (previewDate) {
+      // Libanex date_rcvd is "YYYY-MM-DD HH:MM:SS" (server local time), so only
+      // the leading date part matters for the filter.
+      rows = rows.filter((r) =>
+        (r.date_rcvd ?? "").trim().startsWith(previewDate),
+      );
+    }
+    const tokens = parseOrderSearchTokens(previewQuery);
+    if (tokens.length > 0) {
+      rows = rows.filter((r) =>
+        matchesOrderSearchTokens(tokens, r.order_id, r.customer, r.tel_number),
+      );
+    }
+    return rows;
+  }, [previewRows, previewDate, previewQuery]);
 
-  // Keep the selection honest: when the date filter hides a previously
-  // selected row, drop it so "Import selected" can never import a row the
-  // admin cannot see.
+  // Keep the selection honest: when a filter hides a previously selected row,
+  // drop it so "Import selected" can never import a row the admin cannot see.
+  const prunePreviewSelection = (date: string, searchQuery: string) => {
+    const tokens = parseOrderSearchTokens(searchQuery);
+    if (!date && tokens.length === 0) return;
+    setSelected((prev) => {
+      if (prev.size === 0) return prev;
+      const next = new Set<string>();
+      for (const id of prev) {
+        const row = previewRows.find((r) => r.order_id === id);
+        if (!row) continue;
+        if (date && !(row.date_rcvd ?? "").trim().startsWith(date)) continue;
+        if (
+          tokens.length > 0 &&
+          !matchesOrderSearchTokens(
+            tokens,
+            row.order_id,
+            row.customer,
+            row.tel_number,
+          )
+        ) {
+          continue;
+        }
+        next.add(id);
+      }
+      return next.size === prev.size ? prev : next;
+    });
+  };
+
   const handlePreviewDateChange = (date: string) => {
     setPreviewDate(date);
-    if (date) {
-      setSelected((prev) => {
-        if (prev.size === 0) return prev;
-        const next = new Set<string>();
-        for (const id of prev) {
-          const row = previewRows.find((r) => r.order_id === id);
-          if (row && (row.date_rcvd ?? "").trim().startsWith(date)) next.add(id);
-        }
-        return next.size === prev.size ? prev : next;
-      });
-    }
+    prunePreviewSelection(date, previewQuery);
+  };
+
+  const handlePreviewQueryChange = (value: string) => {
+    setPreviewQuery(value);
+    prunePreviewSelection(previewDate, value);
   };
 
   const toggleRow = (orderId: string) => {
@@ -637,6 +688,23 @@ export default function LibanexAdminPage() {
 
             {!previewLoading && !previewError && (
               <>
+                <div className="flex gap-2 mb-3">
+                  <input
+                    value={previewQuery}
+                    onChange={(e) => handlePreviewQueryChange(e.target.value)}
+                    placeholder="Search order IDs (comma-separated), customer, or phone..."
+                    className="flex-1 bg-slate-700 border border-gray-600 rounded-lg px-3 py-1.5 text-sm text-gray-100"
+                  />
+                  {previewQuery && (
+                    <button
+                      onClick={() => handlePreviewQueryChange("")}
+                      className="bg-slate-700 hover:bg-slate-600 border border-gray-600 rounded-lg px-3 py-1.5 text-sm text-gray-300"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
                   <div className="flex items-center gap-2 flex-wrap">
                     <button
@@ -703,12 +771,17 @@ export default function LibanexAdminPage() {
                 )}
                 {previewRows.length > 0 && filteredPreviewRows.length === 0 && (
                   <p className="text-gray-500 text-sm">
-                    No orders received on {previewDate}.{" "}
+                    {previewDate && !previewQuery.trim()
+                      ? `No orders received on ${previewDate}. `
+                      : "No orders match your search. "}
                     <button
-                      onClick={() => handlePreviewDateChange("")}
+                      onClick={() => {
+                        handlePreviewDateChange("");
+                        handlePreviewQueryChange("");
+                      }}
                       className="text-indigo-400 hover:text-indigo-300 underline"
                     >
-                      Clear the date filter
+                      Clear filters
                     </button>{" "}
                     to see all {previewRows.length} order(s).
                   </p>
