@@ -60,5 +60,6 @@ export const config = {
     "/merchant/:path*",
     "/zones/:path*",
     "/statistics/:path*",
+    "/cash-payouts/:path*",
   ],
 };

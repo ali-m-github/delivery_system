@@ -1,7 +1,7 @@
 # Project map — delivery_system / web-pwa
 
-Generated: 2026-12-07T22:27:51.658Z
-Source files scanned: 226
+Generated: 2026-12-22T21:48:24.122Z
+Source files scanned: 234
 
 ## How to use this file
 
@@ -41,7 +41,7 @@ app/403/page.tsx  (27 lines) — Page /403
 app/actions/driverRates.ts  (33 lines) — Server-side authorization: driver rate changes mirror the already-guarded
 app/actions/treasury.ts  (37 lines) — Server-side authorization: creating treasury boxes is a financial action.
 app/admin/drivers/[id]/page.tsx  (726 lines) — ─── Types ────────────────────────────────────────────────────────────────────
-app/admin/libanex/page.tsx  (1114 lines) — One of OUR merchants, for assigning imported orders to a seller
+app/admin/libanex/page.tsx  (1187 lines) — One of OUR merchants, for assigning imported orders to a seller
 app/admin/page.tsx  (1572 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 app/admin/treasury/page.tsx  (737 lines) — ── Pending approvals (across every cash box) ──
 app/api/admin/dashboard/approvals/route.ts  (47 lines) — GET — fetch pending merchant approvals data for admin dashboard
@@ -91,6 +91,8 @@ app/api/admin/treasury/transactions/[id]/route.ts  (126 lines) — GET /api/admi
 app/api/admin/treasury/transactions/route.ts  (51 lines) — GET /api/admin/treasury/transactions — List treasury transactions with an
 app/api/admin/users/route.ts  (290 lines) — GET /api/admin/users — Fetch staff accounts (ADMIN / EMPLOYEE / USER) for the
 app/api/admin/zones/auto-assign/route.ts  (302 lines) — POST /api/admin/zones/auto-assign
+app/api/admin/zones/libanex-training/apply/route.ts  (60 lines) — POST /api/admin/zones/libanex-training/apply
+app/api/admin/zones/libanex-training/route.ts  (52 lines) — POST /api/admin/zones/libanex-training
 app/api/admin/zones/route.ts  (67 lines) — API endpoint /api/admin/zones
 app/api/admin/zones/seed/route.ts  (258 lines) — POST /api/admin/zones/seed
 app/api/admin/zones/train/route.ts  (283 lines) — POST /api/admin/zones/train
@@ -99,6 +101,7 @@ app/api/auth/logout/route.ts  (21 lines) — POST /api/auth/logout
 app/api/auth/me/route.ts  (68 lines) — GET /api/auth/me — Current session user plus their *effective* permission
 app/api/auth/password/route.ts  (79 lines) — API endpoint /api/auth/password
 app/api/auth/signup/route.ts  (129 lines) — API endpoint /api/auth/signup
+app/api/cash-payouts/route.ts  (140 lines) — GET /api/cash-payouts
 app/api/driver/my-payouts/route.ts  (116 lines) — GET /api/driver/my-payouts — Fetch payouts for the logged-in driver only
 app/api/driver/pickup-batches/[id]/collect/route.ts  (132 lines) — PATCH /api/driver/pickup-batches/[id]/collect — Hybrid scan/manual collection.
 app/api/driver/pickup-batches/route.ts  (57 lines) — GET /api/driver/pickup-batches — Pickup batches assigned to the acting driver.
@@ -130,6 +133,7 @@ app/api/track/[token]/route.ts  (264 lines) — GET /api/track/<orderId>
 app/api/zones/[id]/route.ts  (43 lines) — PATCH /api/zones/[id] — update zone base prices
 app/api/zones/overrides/[id]/route.ts  (28 lines) — DELETE /api/zones/overrides/[id] — remove a merchant zone rate override
 app/api/zones/overrides/route.ts  (82 lines) — GET /api/zones/overrides — list all merchant zone rate overrides
+app/cash-payouts/page.tsx  (425 lines) — ─── Cash Payouts ─────────────────────────────────────────────────────────────
 app/cleared-payouts/page.tsx  (1073 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 app/dashboard/page.tsx  (331 lines) — ── Helpers ────────────────────────────────────────────────────────────────
 app/driver/DriverClient.tsx  (3479 lines) — ── Merchant Pickup Batch Types (chain-of-custody) ──────────────────────
@@ -159,7 +163,7 @@ app/print/merchant/returns/[batchId]/page.tsx  (352 lines) — ─── Return 
 app/print/merchant/statements/[id]/PrintControls.tsx  (13 lines) — Client component that owns all interactive print behavior.
 app/print/merchant/statements/[id]/page.tsx  (351 lines) — ─── Helpers ──────────────────────────────────────────────────────────────────
 app/print/merchants/[id]/payouts/[batchId]/PrintControls.tsx  (13 lines) — Client component that owns all interactive print behavior.
-app/print/merchants/[id]/payouts/[batchId]/page.tsx  (463 lines) — ─── Types ────────────────────────────────────────────────────────────────────
+app/print/merchants/[id]/payouts/[batchId]/page.tsx  (488 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 app/print/orders/PdfDownloadTrigger.tsx  (121 lines) — Renders a "Download PDF" button just above the orders table (hidden when the
 app/print/orders/PrintTrigger.tsx  (16 lines) — Renders nothing — just triggers the browser print dialog
 app/print/orders/manifest/ManifestPrintButton.tsx  (18 lines) — Client component that owns the interactive print behavior for the RTS
@@ -172,7 +176,7 @@ app/statistics/page.tsx  (952 lines) — ─── Statistics & Analytics ──
 app/track/[token]/[orderId]/page.tsx  (661 lines) — Public customer-facing tracking page
 app/track/[token]/page.tsx  (584 lines) — Types
 app/uploads/[...file]/route.ts  (36 lines) — GET /uploads/[...file]
-app/zones/ZonesClient.tsx  (1311 lines) — ─── Zone Type ─────────────────────────────────────────────────────────────────
+app/zones/ZonesClient.tsx  (1350 lines) — ─── Zone Type ─────────────────────────────────────────────────────────────────
 app/zones/page.tsx  (26 lines) — ─── Server Component ─────────────────────────────────────────────────────────
 backups/waybill/FinalWaybill.page.tsx  (944 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 components/BarcodeScannerModal.tsx  (259 lines) — ─── TypeScript Interfaces ────────────────────────────────────────────────────
@@ -182,14 +186,15 @@ components/MainLayout.tsx  (39 lines) — Pages that render without the sidebar 
 components/OrderDetailsModal.tsx  (203 lines) — ─── Order Details Modal ──────────────────────────────────────────────────────
 components/OrderHistoryModal.tsx  (549 lines) — Structured audit payload written by the driver exception modals
 components/PermissionGuard.tsx  (110 lines) — ─── Module-level user cache ──────────────────────────────────────────────────
-components/RouteGuard.tsx  (160 lines) — ─── Route → Required Permission Map ──────────────────────────────────────────
+components/RouteGuard.tsx  (161 lines) — ─── Route → Required Permission Map ──────────────────────────────────────────
 components/ServiceWorkerRegister.tsx  (26 lines) — Registers the PWA service worker once per session. Registration is
 components/SettingsModal.tsx  (360 lines) — Merchants get an extra "Notifications" tab for their alert preferences.
 components/SharedOrderTable.tsx  (724 lines) — ─── Column sorting helpers (shared by SharedOrderTable and orders page) ──────
-components/Sidebar.tsx  (613 lines) — ─── Types ────────────────────────────────────────────────────────────────────
+components/Sidebar.tsx  (640 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 components/ThemeToggle.tsx  (112 lines) — localStorage unavailable (private mode, etc.) — theme still applies for this session
 components/WaybillQRCode.tsx  (77 lines) — The string encoded inside the QR matrix (e.g. the order ID).
 components/admin/EmployeesTab.tsx  (892 lines) — ─── Types ────────────────────────────────────────────────────────────────────
+components/admin/LibanexZoneTrainingDialog.tsx  (469 lines) — Shared component LibanexZoneTrainingDialog
 components/admin/MerchantsTab.tsx  (526 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 components/admin/PermissionGroupsTab.tsx  (507 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 components/admin/PermissionPicker.tsx  (708 lines) — ─── Shared display helpers ───────────────────────────────────────────────────
@@ -199,7 +204,7 @@ components/drivers/SellerRateForm.tsx  (94 lines) — Shared component SellerRat
 components/merchant/NotificationBell.tsx  (321 lines) — Merchant notification bell.
 components/merchant/NotificationSettingsModal.tsx  (80 lines) — Merchant notification preferences modal (opened from the notification bell).
 components/merchant/NotificationSettingsPanel.tsx  (269 lines) — Shared merchant notification-preferences panel.
-components/merchants/CashSellerWorkspace.tsx  (1422 lines) — ─── Types ────────────────────────────────────────────────────────────────────
+components/merchants/CashSellerWorkspace.tsx  (1443 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 components/orders/GlobalSheetImportModal.tsx  (846 lines) — ─── Types ────────────────────────────────────────────────────────────────────
 components/orders/ImportGoogleSheetsModal.tsx  (728 lines) — Overridable endpoints: the admin flow posts to /api/admin/... and saves the
 components/orders/UniversalStaffScannerModal.tsx  (917 lines) — ─── Types ────────────────────────────────────────────────────────────────────
@@ -217,6 +222,7 @@ lib/excel-export.ts  (100 lines) — ─── Shared Excel export helpers ─�
 lib/exchange.ts  (86 lines) — Shared fields of an Order needed to build the "-Exchange" proof order.
 lib/jwt.ts  (150 lines) — ─── Canonical session-JWT primitives ─────────────────────────────────────────
 lib/libanexSync.ts  (1081 lines) — One-way sync: Libanex (partner delivery system) → this PWA.
+lib/libanexZoneTraining.ts  (691 lines) — Business rule module lib/libanexZoneTraining.ts
 lib/logoUpload.ts  (48 lines) — Directory (relative to the project root) where merchant logo files are stored.
 lib/merchantRates.ts  (250 lines) — Merchant shipping-rate resolution (single source of truth).
 lib/notifications.ts  (102 lines) — Notification base-URL resolution.
@@ -226,7 +232,7 @@ lib/notifications/whatsapp.ts  (61 lines) — Default Lebanon (961) local format
 lib/ocr.ts  (121 lines) — ─── Shared Tesseract worker pool ────────────────────────────────────────────
 lib/order-id.ts  (9 lines) — Keep the RTS marker derived from the order's current financial status.
 lib/order-money.ts  (299 lines) — Order money validation — single source of truth.
-lib/permissions.ts  (278 lines) — ─── Shared System Permission Catalog ─────────────────────────────────────────
+lib/permissions.ts  (292 lines) — ─── Shared System Permission Catalog ─────────────────────────────────────────
 lib/pii.ts  (43 lines) — ─── PII masking helpers for server logs ────────────────────────────────────
 lib/prisma.ts  (12 lines) — Business rule module lib/prisma.ts
 lib/profit.ts  (169 lines) — ============================================================
@@ -239,7 +245,8 @@ lib/validations/driver.ts  (19 lines) — Schema for updating a driver's seller-
 lib/waybill-ocr.ts  (594 lines) — ─── Waybill OCR extraction pipeline ─────────────────────────────────────────
 lib/zoneMatcher.ts  (171 lines) — ─── Zone Auto-Assignment Helper ───────────────────────────────────────────────
 lib/zoneSort.ts  (12 lines) — Natural sort comparator for zone names.
-middleware.ts  (65 lines) — `verifySessionToken` returns null for any failure (bad signature,
+lib/zoneTraining.ts  (400 lines) — Milliseconds since epoch; keeps this pure module independent of Prisma.
+middleware.ts  (66 lines) — `verifySessionToken` returns null for any failure (bad signature,
 next-env.d.ts  (7 lines) — <reference types="next" />
 next.config.ts  (25 lines) — @type {import('next').NextConfig}
 plans/barcode-scanner-feature.md  (319 lines) — Feature plan document
@@ -250,6 +257,7 @@ plans/edit-order-seller.md  (63 lines) — Feature plan document
 plans/idm-registration-fix.md  (58 lines) — Feature plan document
 plans/libanex-import-merchant-assignment.md  (72 lines) — Feature plan document
 plans/libanex-sync.md  (114 lines) — Feature plan document
+plans/libanex-zone-training.md  (52 lines) — Feature plan document
 plans/merchant-zone-rate-rules.md  (199 lines) — Feature plan document
 plans/negative-order-price.md  (422 lines) — Feature plan document
 plans/returns-batch-from-orders-tab.md  (75 lines) — Feature plan document
@@ -260,7 +268,7 @@ prisma/schema.prisma  (646 lines) — ==========================================
 
 ## 2. API endpoints
 
-86 route handlers. Reuse one of these before proposing a new endpoint.
+89 route handlers. Reuse one of these before proposing a new endpoint.
 
 - **GET /api/admin/dashboard/approvals** — GET — fetch pending merchant approvals data for admin dashboard  
   file: `app/api/admin/dashboard/approvals/route.ts` (47 lines)
@@ -356,6 +364,10 @@ prisma/schema.prisma  (646 lines) — ==========================================
   file: `app/api/admin/users/route.ts` (290 lines)
 - **POST /api/admin/zones/auto-assign** — POST /api/admin/zones/auto-assign  
   file: `app/api/admin/zones/auto-assign/route.ts` (302 lines)
+- **POST /api/admin/zones/libanex-training/apply** — POST /api/admin/zones/libanex-training/apply  
+  file: `app/api/admin/zones/libanex-training/apply/route.ts` (60 lines)
+- **POST /api/admin/zones/libanex-training** — POST /api/admin/zones/libanex-training  
+  file: `app/api/admin/zones/libanex-training/route.ts` (52 lines)
 - **GET, POST /api/admin/zones** — API endpoint /api/admin/zones  
   file: `app/api/admin/zones/route.ts` (67 lines)
 - **POST /api/admin/zones/seed** — POST /api/admin/zones/seed  
@@ -372,6 +384,8 @@ prisma/schema.prisma  (646 lines) — ==========================================
   file: `app/api/auth/password/route.ts` (79 lines)
 - **POST /api/auth/signup** — API endpoint /api/auth/signup  
   file: `app/api/auth/signup/route.ts` (129 lines)
+- **GET /api/cash-payouts** — GET /api/cash-payouts  
+  file: `app/api/cash-payouts/route.ts` (140 lines)
 - **GET /api/driver/my-payouts** — GET /api/driver/my-payouts — Fetch payouts for the logged-in driver only  
   file: `app/api/driver/my-payouts/route.ts` (116 lines)
 - **PATCH /api/driver/pickup-batches/[id]/collect** — PATCH /api/driver/pickup-batches/[id]/collect — Hybrid scan/manual collection.  
@@ -507,7 +521,7 @@ interface PermissionGuardProps {
 }
 ```
 
-### `components/RouteGuard.tsx` (160 lines)
+### `components/RouteGuard.tsx` (161 lines)
 > ─── Route → Required Permission Map ──────────────────────────────────────────
 
 ### `components/ServiceWorkerRegister.tsx` (26 lines)
@@ -544,7 +558,7 @@ interface SharedOrderTableProps {
 }
 ```
 
-### `components/Sidebar.tsx` (613 lines)
+### `components/Sidebar.tsx` (640 lines)
 > ─── Types ────────────────────────────────────────────────────────────────────
 
 ### `components/ThemeToggle.tsx` (112 lines)
@@ -570,6 +584,15 @@ interface WaybillQRCodeProps {
 
 ### `components/admin/EmployeesTab.tsx` (892 lines)
 > ─── Types ────────────────────────────────────────────────────────────────────
+
+### `components/admin/LibanexZoneTrainingDialog.tsx` (469 lines)
+
+```ts
+interface Props {
+  onClose: () => void;
+  onApplied: () => void;
+}
+```
 
 ### `components/admin/MerchantsTab.tsx` (526 lines)
 > ─── Types ────────────────────────────────────────────────────────────────────
@@ -625,7 +648,7 @@ type Props = {
 ### `components/merchant/NotificationSettingsPanel.tsx` (269 lines)
 > Shared merchant notification-preferences panel.
 
-### `components/merchants/CashSellerWorkspace.tsx` (1422 lines)
+### `components/merchants/CashSellerWorkspace.tsx` (1443 lines)
 > ─── Types ────────────────────────────────────────────────────────────────────
 
 ```ts
@@ -1069,6 +1092,26 @@ export async function runSyncForLinkedSellers(): Promise<SyncResult[]> {
 
 ```
 
+### `lib/libanexZoneTraining.ts` (691 lines)
+
+```ts
+export class ZoneTrainingInputError extends Error {
+
+export interface LibanexZoneTrainingSeller {
+
+export interface ZoneTrainingApplyResult {
+
+// Prefer Libanex's explicit city. If it is missing, use only a short,
+export function localityFromLibanexOrder(
+  order: Pick<LibanexOrder, "address" | "city">,
+): string {
+
+export async function previewLibanexZoneTraining(input: {
+
+export async function applyLibanexZoneTraining(input: {
+
+```
+
 ### `lib/logoUpload.ts` (48 lines)
 > Directory (relative to the project root) where merchant logo files are stored.
 
@@ -1272,7 +1315,7 @@ export function isPayoutAmount(value: number | null | undefined): boolean {
 
 ```
 
-### `lib/permissions.ts` (278 lines)
+### `lib/permissions.ts` (292 lines)
 > ─── Shared System Permission Catalog ─────────────────────────────────────────
 
 ```ts
@@ -1629,6 +1672,58 @@ export function compareZoneNames(a: string, b: string): number {
 
 ```
 
+### `lib/zoneTraining.ts` (400 lines)
+> Milliseconds since epoch; keeps this pure module independent of Prisma.
+
+```ts
+export const MIN_ZONE_TRAINING_VOTES = 3;
+
+export interface ZoneTrainingZone {
+
+export interface ExistingZoneTrainingMapping {
+
+// Milliseconds since epoch; keeps this pure module independent of Prisma.
+export interface ZoneTrainingVoteRow {
+
+// The existing local zone name.
+export interface ZoneTrainingVote {
+
+export type ZoneTrainingAction =
+  | "create"
+  | "update"
+  | "unchanged"
+  | "protected";
+
+export interface ZoneTrainingProposal {
+
+// Filtered city/locality label, never a full street address.
+export interface ZoneTrainingConflict {
+
+// Filtered city/locality label, never a full street address.
+export interface ZoneTrainingBelowThreshold {
+
+// Browser-safe preview shape. Normalized addresses are deliberately excluded.
+export interface ZoneTrainingPreview {
+
+export interface ZoneTrainingAggregation {
+
+// Internal aggregation result retains normalized addresses for server-side writes.
+export interface BuiltZoneTrainingAggregation {
+
+// Build the only preview shape that may cross the server/browser boundary.
+export function toZoneTrainingPreview(
+  preview: BuiltZoneTrainingAggregation & {
+
+// Aggregate already-filtered Libanex rows into reviewable zone mappings.
+export function aggregateZoneTrainingVotes(
+  rows: ZoneTrainingVoteRow[],
+  zones: ZoneTrainingZone[],
+  existingMappings: ExistingZoneTrainingMapping[],
+  reviewScope = "",
+): BuiltZoneTrainingAggregation {
+
+```
+
 ## 5. Full source of the rules of the system
 
 ### `AGENTS.md`
@@ -1815,6 +1910,7 @@ export const config = {
     "/merchant/:path*",
     "/zones/:path*",
     "/statistics/:path*",
+    "/cash-payouts/:path*",
   ],
 };
 ```
@@ -3624,6 +3720,60 @@ Libanex orders from payout eligibility.
   XX/QQ) keep the last valid PWA value, store raw on the link row, and warn.
 - LIBANEX_API_KEY currently reuses the shared admin API key; a dedicated
   read-only key is recommended later.
+
+### `plans/libanex-zone-training.md` (52 lines)
+
+# Libanex zone-training preview
+
+## Overview
+
+Add a reviewed training workflow to the Zones page. It reads Libanex orders without importing them into the PWA, aggregates address/zone votes, and lets an administrator approve proposed zone mappings before saving them. The existing exact/phrase/fuzzy auto-assign engine remains unchanged.
+
+## Mermaid architecture
+
+```mermaid
+flowchart TD
+    A[Zones page] --> B[Protected preview route]
+    B --> C[Read-only Libanex API client]
+    C --> D[Filtered address and zone votes]
+    D --> E[Three-vote strict-majority proposals]
+    E --> F[Administrator review]
+    F --> G[Protected apply route]
+    G --> H[Recompute proposals and validate zones]
+    H --> I[Revalidate reviewed mapping state in a transaction]
+    I --> J[Create or update approved verified ZoneMapping rows]
+    J --> K[Existing auto-assign matcher]
+```
+
+## Current State Analysis
+
+| Area | Current behavior | Required change |
+| --- | --- | --- |
+| Libanex client | Order rows include address, city and zone; seller orders are capped at 10,000 per seller. | Reuse the read-only client; add bounded seller pagination and explicit caps/warnings. |
+| Training upload | Counts occurrences by normalized address only and can mishandle mixed-zone rows in one upload. | Leave the existing upload route unchanged; implement vote aggregation separately for Libanex data. |
+| Zone mappings | Auto-assign uses verified mappings. | Save only explicitly approved proposals as verified mappings; protect other verified rows unless overwrite is confirmed. |
+| Zones page | File upload and auto-assign dialogs. | Add a Libanex preview/review/apply dialog without changing auto-assign. |
+
+## Implementation plan
+
+1. Add a pure aggregation module and focused tests for filtering, normalization, three-vote threshold, strict-majority selection, ties and mixed zones.
+2. Add a server service that enumerates sellers with pagination, fetches orders in bounded pages, resolves zones by current database name, and returns aggregate proposals and conflicts without customer PII.
+3. Add protected preview and apply route handlers using `MANAGE_ZONES`.
+4. For apply, require explicit overwrite confirmation. Recompute proposals from current Libanex data, accept only scope-bound reviewed keys, revalidate full mapping state (including raw label and update timestamp), and use compare-and-swap updates in a retrying transaction. Never write conflicts or proposals for deleted/unknown zones.
+5. Add the Zones-page dialog with seller selection, progress/error states, proposal/conflict lists, and separate apply safeguards.
+6. Run focused type checking, the mocked test suite, and lint on the changed files; regenerate the AI context inventory from the current worktree.
+
+## Safety decisions
+
+- No PWA orders or Libanex links are created by this feature.
+- Raw customer names, phone numbers and full street addresses are not returned by the preview APIs.
+- Existing verified mappings are protected unless the administrator explicitly confirms overwriting them.
+- Conflicts and ties are never auto-assigned.
+- Preview and apply recompute data on the server; the browser cannot supply arbitrary mapping writes.
+- A reviewed create/update approval verifies the mapping so the existing auto-assign matcher can use it. Unchanged proposals are revalidated but never written.
+- Seller IDs and order limit are bound into review keys. Changed or stale proposals are skipped and require a fresh preview.
+- Address-fallback labels are pseudonymized; normalized addresses, storage addresses, and mapping timestamps are not returned to the browser.
+- Focused mocked tests: `node --no-warnings --experimental-strip-types --test scripts/test-libanex-zone-training.mjs`. No live Libanex request or production database write is made by the tests.
 
 ### `plans/merchant-zone-rate-rules.md` (199 lines)
 

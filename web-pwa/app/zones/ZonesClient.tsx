@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
+import LibanexZoneTrainingDialog from "@/components/admin/LibanexZoneTrainingDialog";
 
 // ─── Zone Type ─────────────────────────────────────────────────────────────────
 interface Zone {
@@ -91,6 +92,9 @@ export default function ZonesClient({ zones: initialZones }: Props) {
   const [autoAssignResult, setAutoAssignResult] =
     useState<AutoAssignResult | null>(null);
   const [defaultZoneId, setDefaultZoneId] = useState("");
+
+  // ── Libanex Training State ──
+  const [libanexTrainingOpen, setLibanexTrainingOpen] = useState(false);
 
   // ── Seed State ──
   const [seedModalOpen, setSeedModalOpen] = useState(false);
@@ -599,6 +603,32 @@ export default function ZonesClient({ zones: initialZones }: Props) {
                 />
               </svg>
               Train Engine (Upload Excel)
+            </button>
+
+            {/* Libanex Training Button */}
+            <button
+              type="button"
+              onClick={() => setLibanexTrainingOpen(true)}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white
+                         bg-gradient-to-r from-cyan-500 to-blue-600
+                         hover:from-cyan-400 hover:to-blue-500
+                         shadow-[0_0_12px_rgba(6,182,212,0.3)] hover:shadow-[0_0_20px_rgba(6,182,212,0.5)]
+                         transition-all duration-200"
+            >
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4 7v10a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2H6a2 2 0 00-2 2zm4 4h8m-8 4h5"
+                />
+              </svg>
+              Train from Libanex
             </button>
 
             {/* Auto-Assign Button */}
@@ -1304,6 +1334,15 @@ export default function ZonesClient({ zones: initialZones }: Props) {
             )}
           </div>
         </div>
+      )}
+
+      {libanexTrainingOpen && (
+        <LibanexZoneTrainingDialog
+          onClose={() => setLibanexTrainingOpen(false)}
+          onApplied={() =>
+            showToast("Approved Libanex zone mappings were saved.")
+          }
+        />
       )}
     </div>
   );

@@ -1260,15 +1260,30 @@ export default function CashSellerWorkspace({
                             ${batch.profit.toFixed(2)}
                           </td>
                           <td className="px-4 py-2 text-center">
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                window.location.href = `/merchants/${merchantId}/payouts/${batch.id}`;
-                              }}
-                              className="px-3 py-1 text-[10px] font-bold text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 rounded hover:bg-cyan-500/20 transition-colors"
-                            >
-                              View Details
-                            </button>
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  window.open(
+                                    `/print/merchants/${merchantId}/payouts/${batch.id}`,
+                                    "_blank",
+                                  );
+                                }}
+                                className="px-3 py-1 text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded hover:bg-amber-500/20 transition-colors"
+                                title="Open printable invoice"
+                              >
+                                📄 Invoice
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  window.location.href = `/merchants/${merchantId}/payouts/${batch.id}`;
+                                }}
+                                className="px-3 py-1 text-[10px] font-bold text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 rounded hover:bg-cyan-500/20 transition-colors"
+                              >
+                                View Details
+                              </button>
+                            </div>
                           </td>
                         </tr>
                         {/* Expandable detail row */}

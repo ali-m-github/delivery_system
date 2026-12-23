@@ -3,6 +3,8 @@ export const revalidate = 0;
 
 import prisma from "@/lib/prisma";
 import { resolveCashSellerOrderRate } from "@/lib/merchantRates";
+import { hasPermission } from "@/lib/permissions";
+import { getSessionUser } from "@/lib/server-permissions";
 import { PrintControls } from "./PrintControls";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -86,6 +88,29 @@ export default async function PrintSellerInvoicePage({
   params: Promise<{ id: string; batchId: string }>;
 }) {
   const { id: merchantId, batchId } = await params;
+
+  // Authenticate against the current database user and their permissions.
+  // Cash Payouts viewers may open read-only invoices from the Cash Payouts
+  // menu; finance managers and admins retain access to the existing invoice.
+  const user = await getSessionUser();
+  if (!user) {
+    return (
+      <div className="p-8 text-center text-red-600 text-sm font-medium">
+        Unauthorized
+      </div>
+    );
+  }
+  if (
+    !hasPermission(user, "MANAGE_FINANCE") &&
+    !hasPermission(user, "CASH_PAYOUTS_VIEW")
+  ) {
+    return (
+      <div className="p-8 text-center text-red-600 text-sm font-medium">
+        Forbidden
+      </div>
+    );
+  }
+
   const batchIdInt = parseInt(batchId, 10);
 
   if (isNaN(batchIdInt)) {

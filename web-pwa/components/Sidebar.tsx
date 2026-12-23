@@ -103,6 +103,27 @@ const SettlementsIcon = () => (
   </svg>
 );
 
+const CashPayoutsIcon = () => (
+  <svg
+    className="w-5 h-5 shrink-0"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    strokeWidth={1.5}
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M12 8c-2.667 0-8 1.333-8 4v4c0 2.667 5.333 4 8 4s8-1.333 8-4v-4c0-2.667-5.333-4-8-4z"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M12 8v12m-4-4.5a4 4 0 008 0M12 4c0 1.5-1.5 2-2 2.5M12 4c0 1.5 1.5 2 2 2.5"
+    />
+  </svg>
+);
+
 const ClearedPayoutsIcon = () => (
   <svg
     className="w-5 h-5 shrink-0"
@@ -191,6 +212,12 @@ const NAV_ITEMS: NavItem[] = [
     icon: <ClearedPayoutsIcon />,
   },
   { label: "Statements", href: "/statements", icon: <OrdersIcon /> },
+  {
+    label: "Cash Payouts",
+    href: "/cash-payouts",
+    icon: <CashPayoutsIcon />,
+    permission: "CASH_PAYOUTS_VIEW",
+  },
   {
     label: "Statistics",
     href: "/statistics",

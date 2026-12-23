@@ -44,6 +44,12 @@ export const SYSTEM_PERMISSIONS = [
   // always have access; assign this to employee Permission Groups or per-user
   // Custom Permissions to grant it to staff.
   "VIEW_STATISTICS",
+  // ── Granular Cash Payouts RBAC ──
+  // Grants access to the /cash-payouts page (read-only list of paid
+  // CashPayoutBatch records). ADMINS always have access; hidden from other
+  // employees unless assigned via Permission Groups or per-user Custom
+  // Permissions.
+  "CASH_PAYOUTS_VIEW",
 ] as const;
 
 export type SystemPermission = (typeof SYSTEM_PERMISSIONS)[number];
@@ -186,6 +192,11 @@ export const PERMISSION_GROUPS: {
     label: "Reports & Statistics",
     permissions: ["VIEW_STATISTICS"],
   },
+  {
+    key: "cash-payouts",
+    label: "Cash Payouts",
+    permissions: ["CASH_PAYOUTS_VIEW"],
+  },
 ];
 
 export const PERMISSION_LABELS: Record<SystemPermission, string> = {
@@ -212,6 +223,7 @@ export const PERMISSION_LABELS: Record<SystemPermission, string> = {
   MANAGE_ZONES: "Manage Zones",
   ZONES_MANAGE: "Zone Management",
   VIEW_STATISTICS: "View Statistics & Reports",
+  CASH_PAYOUTS_VIEW: "View Cash Payouts",
 };
 
 export const PERMISSION_DESCRIPTIONS: Record<SystemPermission, string> = {
@@ -239,6 +251,8 @@ export const PERMISSION_DESCRIPTIONS: Record<SystemPermission, string> = {
   MANAGE_ZONES: "Create and manage delivery zones, including auto-assignment and training.",
   ZONES_MANAGE: "Zone management actions (overrides, per-zone editing).",
   VIEW_STATISTICS: "Open the Statistics page and view reports & dashboards.",
+  CASH_PAYOUTS_VIEW:
+    "Open the Cash Payouts page and view paid cash payout batches (read-only).",
 };
 
 /**

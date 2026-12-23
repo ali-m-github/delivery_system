@@ -21,6 +21,7 @@ const ROUTE_PERMISSIONS: { prefix: string; permission: string }[] = [
   { prefix: "/admin", permission: "MANAGE_USERS" },
   { prefix: "/merchants", permission: "MANAGE_MERCHANTS" },
   { prefix: "/statistics", permission: "VIEW_STATISTICS" },
+  { prefix: "/cash-payouts", permission: "CASH_PAYOUTS_VIEW" },
 ];
 
 function requiredPermissionForPath(pathname: string): string | null {
