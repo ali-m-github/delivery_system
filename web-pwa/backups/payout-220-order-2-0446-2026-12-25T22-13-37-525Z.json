@@ -1,0 +1,621 @@
+{
+  "createdAt": "2026-12-25T22:13:37.525Z",
+  "batch": {
+    "id": 220,
+    "merchantId": "61d8d846-d526-41bb-b580-1431a72a1db0",
+    "batchReference": "2-25122026",
+    "grossAdvance": 1861.5,
+    "deductedReturns": 273,
+    "netPaid": 1451.5,
+    "profit": 93,
+    "createdAt": "2026-12-25T21:27:17.765Z",
+    "updatedAt": "2026-12-25T21:27:17.765Z",
+    "adjustments": [
+      {
+        "id": 102,
+        "batchId": 220,
+        "description": "fare2 7seb 11-12",
+        "amountUsd": -89,
+        "amountLbp": 0,
+        "createdAt": "2026-12-25T21:27:17.770Z"
+      },
+      {
+        "id": 103,
+        "batchId": 220,
+        "description": "2-0446  be3to w nese ysajlo 1-12",
+        "amountUsd": 19,
+        "amountLbp": 0,
+        "createdAt": "2026-12-25T21:27:17.770Z"
+      },
+      {
+        "id": 104,
+        "batchId": 220,
+        "description": "sha7en akif sabe3",
+        "amountUsd": -67,
+        "amountLbp": 0,
+        "createdAt": "2026-12-25T21:27:17.770Z"
+      }
+    ],
+    "orders": [
+      {
+        "id": "cmy3a2faq00kephb9wh5f1py1",
+        "orderId": "5219-3345",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ejh0072phb96mv1czru",
+        "orderId": "5219-3425",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2eml008ephb91tott8nn",
+        "orderId": "5219-3417",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2esr00bephb9tv3ljbvb",
+        "orderId": "5219-3399",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2et300bkphb9bh5mmpb3",
+        "orderId": "5219-3398",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2etf00bqphb9lv1tmthu",
+        "orderId": "5219-3397",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ew400d2phb9bou2wq4g",
+        "orderId": "5219-3389",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ey400e2phb9vui0cdlu",
+        "orderId": "5219-3383R",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f3h00gqphb901ofq266",
+        "orderId": "5219-3367",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ek00078phb9rtzji26v",
+        "orderId": "5219-3424",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2eke007ephb9ytyz6gyf",
+        "orderId": "5219-3423",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2eks007kphb9ge1o0qzr",
+        "orderId": "5219-3422",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2el4007qphb9kuxj9yw2",
+        "orderId": "5219-3421",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2elg007wphb9bjyrw6fd",
+        "orderId": "5219-3420",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2elu0082phb9gmpaafk7",
+        "orderId": "5219-3419",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2em80088phb9la6peev4",
+        "orderId": "5219-3418",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2emx008kphb9c5w0v33w",
+        "orderId": "5219-3416",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ena008qphb93ctfp6p6",
+        "orderId": "5219-3415",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2enn008wphb90o2cjt32",
+        "orderId": "5219-3414",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2eod0098phb9ltqnz09y",
+        "orderId": "5219-3412",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2eop009ephb91rjtii66",
+        "orderId": "5219-3411",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ep0009kphb95vrwm469",
+        "orderId": "5219-3410",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2epd009qphb9vffj6xcm",
+        "orderId": "5219-3409",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2epp009wphb921xl851w",
+        "orderId": "5219-3408",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2eq100a2phb9hlgltj5b",
+        "orderId": "5219-3407",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2eqd00a8phb9o52cngqb",
+        "orderId": "5219-3406",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2eqq00aephb9u9cceuda",
+        "orderId": "5219-3405",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2enz0092phb925182aea",
+        "orderId": "5219-3413",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2er200akphb946913l3h",
+        "orderId": "5219-3404",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2err00awphb9fcvwy68p",
+        "orderId": "5219-3402",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2esg00b8phb98ibk5orm",
+        "orderId": "5219-3400",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2etr00bwphb9cczob9ow",
+        "orderId": "5219-3396",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2eu400c2phb9r2fz5p61",
+        "orderId": "5219-3395",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2eug00c8phb99mh5buty",
+        "orderId": "5219-3394",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ev300ckphb96muqic45",
+        "orderId": "5219-3392",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2evf00cqphb92ct0wkmz",
+        "orderId": "5219-3391",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2evs00cwphb9zqt0tnir",
+        "orderId": "5219-3390",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ewg00d8phb9lyopiwy0",
+        "orderId": "5219-3388",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ews00dephb98g867w04",
+        "orderId": "5219-3387",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ex400dkphb9vbet1tva",
+        "orderId": "5219-3386",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2exg00dqphb9x71rxe75",
+        "orderId": "5219-3385",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2exs00dwphb9vy8hp3tk",
+        "orderId": "5219-3384",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2eyf00e8phb9f6u54qmd",
+        "orderId": "5219-3382",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2eyr00eephb9vcu69f3r",
+        "orderId": "5219-3381",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ez400ekphb937qfgn2p",
+        "orderId": "5219-3380",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2erf00aqphb9fploqy78",
+        "orderId": "5219-3403R",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ezg00eqphb9ajnkmq1o",
+        "orderId": "5219-3379",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ezr00ewphb90uphnt3s",
+        "orderId": "5219-3378",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f0g00f8phb9nrznwmep",
+        "orderId": "5219-3376",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f0s00fephb98l81hij6",
+        "orderId": "5219-3375",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f1300fkphb9echwenvx",
+        "orderId": "5219-3374",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f1h00fqphb9d7wng3y3",
+        "orderId": "5219-3373",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f1u00fwphb9b8oa6hfv",
+        "orderId": "5219-3372",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f2500g2phb9wkh4wq9p",
+        "orderId": "5219-3371",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f2i00g8phb9dqoa31ci",
+        "orderId": "5219-3370",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f2t00gephb9ybcqce50",
+        "orderId": "5219-3369",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f3500gkphb9ia5unnjo",
+        "orderId": "5219-3368",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f4500h2phb93ocg0mff",
+        "orderId": "5219-3365",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f4h00h8phb99pjffht1",
+        "orderId": "5219-3364",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f4t00hephb90umcs6ms",
+        "orderId": "5219-3363",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f5400hkphb9jiigt96s",
+        "orderId": "5219-3362",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f5g00hqphb9rlnwtcov",
+        "orderId": "5219-3361",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f5s00hwphb9tbwlnfkt",
+        "orderId": "5219-3360",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2fdg00lkphb9oa11ezvj",
+        "orderId": "5219-3338",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f0300f2phb9iq2s3kmn",
+        "orderId": "5219-3377R",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f6400i2phb9fmm4d2nx",
+        "orderId": "5219-3359",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f6f00i8phb9uzva13av",
+        "orderId": "5219-3358",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f6s00iephb9ogsouui8",
+        "orderId": "5219-3357",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f7300ikphb9r1k2rxqp",
+        "orderId": "5219-3356",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f7g00iqphb9xiq3icnq",
+        "orderId": "5219-3355",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f7r00iwphb984a2pe5n",
+        "orderId": "5219-3354",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f8300j2phb9vecqr6nl",
+        "orderId": "5219-3353",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f8f00j8phb9gxfrqz3w",
+        "orderId": "5219-3352",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f8r00jephb9abgmu08d",
+        "orderId": "5219-3351",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f9200jkphb9fl4jmrwg",
+        "orderId": "5219-3350",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f9e00jqphb9q5278hp8",
+        "orderId": "5219-3349",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f9q00jwphb94jgp146y",
+        "orderId": "5219-3348",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2fa200k2phb9cpydkm8r",
+        "orderId": "5219-3347",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2fae00k8phb94csnzk3s",
+        "orderId": "5219-3346",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2fb200kkphb9eo84yndl",
+        "orderId": "5219-3344",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2fbe00kqphb986ybiacc",
+        "orderId": "5219-3343",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2fbq00kwphb9vyhgpc64",
+        "orderId": "5219-3342",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2fc200l2phb98fyzmyuo",
+        "orderId": "5219-3341",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2fcs00l8phb99asadk6d",
+        "orderId": "5219-3340",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2fd400lephb9z00ibivk",
+        "orderId": "5219-3339",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2fds00lqphb9nempwo80",
+        "orderId": "5219-3337",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2fe400lwphb9c6qjc49f",
+        "orderId": "5219-3336",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2feg00m2phb94p2f3rec",
+        "orderId": "5219-3335",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2fes00m8phb94fpxnlx0",
+        "orderId": "5219-3334",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2ffk00mephb9gxio22s8",
+        "orderId": "5219-3333",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2f3t00gwphb9vebd22cx",
+        "orderId": "5219-3366",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2es400b2phb9omgszlf4",
+        "orderId": "5219-3401R",
+        "cashPayoutBatchId": 220
+      },
+      {
+        "id": "cmy3a2eus00cephb9v7prppg8",
+        "orderId": "5219-3393",
+        "cashPayoutBatchId": 220
+      }
+    ],
+    "resolvedReturns": [
+      {
+        "id": "cmwp0avyi01nbk2vsg8iwoccl",
+        "orderId": "10007678R",
+        "returnDeductionBatchId": 220
+      },
+      {
+        "id": "cmwurucm500hh1cm9jcqyb92w",
+        "orderId": "2-0354R",
+        "returnDeductionBatchId": 220
+      },
+      {
+        "id": "cmwp0avyi01nhk2vsqj8iwwxu",
+        "orderId": "10007684R",
+        "returnDeductionBatchId": 220
+      },
+      {
+        "id": "cmx8zst1k009sj9n03e4noede",
+        "orderId": "10007267R",
+        "returnDeductionBatchId": 220
+      },
+      {
+        "id": "cmx0oaxt0024f1cm9jgzsh61z",
+        "orderId": "2-0394R",
+        "returnDeductionBatchId": 220
+      },
+      {
+        "id": "cmx8clywu004nj9n03t2peqy9",
+        "orderId": "2-0469R",
+        "returnDeductionBatchId": 220
+      },
+      {
+        "id": "cmx8dhgbw004vj9n0mf627muw",
+        "orderId": "2-0471R",
+        "returnDeductionBatchId": 220
+      },
+      {
+        "id": "cmxd8kfnx00eaclanib0d41j9",
+        "orderId": "2-0562R",
+        "returnDeductionBatchId": 220
+      },
+      {
+        "id": "cmxd8kfnz00esclant399q7wl",
+        "orderId": "10007272R",
+        "returnDeductionBatchId": 220
+      },
+      {
+        "id": "cmxd8kfnz00euclanxznreeop",
+        "orderId": "10007274R",
+        "returnDeductionBatchId": 220
+      },
+      {
+        "id": "cmxd8kfnn00bwclancv7e7u0d",
+        "orderId": "2-0476R",
+        "returnDeductionBatchId": 220
+      },
+      {
+        "id": "cmx7rsqy9002cj9n0xzjbl946",
+        "orderId": "2-0465R",
+        "returnDeductionBatchId": 220
+      },
+      {
+        "id": "cmx1fkuyx02571cm9h8dghpk4",
+        "orderId": "2-0401R",
+        "returnDeductionBatchId": 220
+      },
+      {
+        "id": "cmy3i355801o9phb9mp9kjkc9",
+        "orderId": "5219-0489-ExchangeR",
+        "returnDeductionBatchId": 220
+      }
+    ]
+  },
+  "order": {
+    "id": "cmx50t6np00a710ajkfixkon8",
+    "orderId": "2-0446",
+    "customerName": "Unk",
+    "customerPhone": "79181045",
+    "customerAddress": "بمريم جبل لبنان بقرب قاعة ابو شاهين حد حمانا",
+    "hasExchange": false,
+    "openParcelAllowed": false,
+    "isFragile": false,
+    "notes": "Set saro5 /nisr ",
+    "packages": 1,
+    "extraShipping": 0,
+    "isArchived": false,
+    "isCorrection": false,
+    "amountUsd": 23,
+    "amountLbp": 0,
+    "collectedUsd": 23,
+    "collectedLbp": 0,
+    "location": "DELIVERED",
+    "financialStatus": "WO",
+    "zoneId": "cmrcbliot0000dk6qs27yiyse",
+    "driverId": "cmw9g240u02k0t337u1pmgwso",
+    "merchantId": "61d8d846-d526-41bb-b580-1431a72a1db0",
+    "creatorId": "cmr2abh5h0001jpys4ccqys1n",
+    "driverPayoutId": "cmxej08qh003ro9n0gc82o9i5",
+    "merchantPayoutId": null,
+    "cashPayoutBatchId": null,
+    "cashPayoutExcluded": false,
+    "returnDeductionBatchId": null,
+    "pickupBatchId": null,
+    "returnBatchId": null,
+    "waybillUrl": null,
+    "trackToken": "45993657",
+    "latitude": null,
+    "longitude": null,
+    "deliveryPreference": null,
+    "deliveryNotes": null,
+    "createdAt": "2026-12-01T18:18:39.733Z",
+    "updatedAt": "2026-12-09T10:38:15.555Z",
+    "dispatchedAt": null,
+    "deliveredAt": "2026-12-08T09:55:27.380Z"
+  }
+}
